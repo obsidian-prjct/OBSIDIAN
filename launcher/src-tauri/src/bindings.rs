@@ -257,7 +257,9 @@ pub fn normalize_key(token: &str) -> Result<String> {
     {
         return Ok(format!("F{n}"));
     }
-    if let Some(rest) = upper.strip_prefix("NUMPAD").or_else(|| upper.strip_prefix("NUM"))
+    if let Some(rest) = upper
+        .strip_prefix("NUMPAD")
+        .or_else(|| upper.strip_prefix("NUM"))
         && rest.len() == 1
         && rest.as_bytes()[0].is_ascii_digit()
     {
@@ -410,7 +412,9 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
             sensitivity_set = true;
             continue;
         }
-        if key.eq_ignore_ascii_case("AimSensitivity") || key.eq_ignore_ascii_case("MouseSensitivity") {
+        if key.eq_ignore_ascii_case("AimSensitivity")
+            || key.eq_ignore_ascii_case("MouseSensitivity")
+        {
             let parsed: f32 = val
                 .parse()
                 .ok()
@@ -440,12 +444,16 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
                 .to_owned();
             continue;
         }
-        if key.eq_ignore_ascii_case("KeyboardDriving") || key.eq_ignore_ascii_case("keyboard_driving") {
+        if key.eq_ignore_ascii_case("KeyboardDriving")
+            || key.eq_ignore_ascii_case("keyboard_driving")
+        {
             b.keyboard_driving = parse_flag(val)
                 .with_context(|| format!("bindings.ini line {line_no}: invalid KeyboardDriving"))?;
             continue;
         }
-        if key.eq_ignore_ascii_case("VehicleAutoCenter") || key.eq_ignore_ascii_case("vehicle_auto_center") {
+        if key.eq_ignore_ascii_case("VehicleAutoCenter")
+            || key.eq_ignore_ascii_case("vehicle_auto_center")
+        {
             b.vehicle_auto_center = normalize_auto_center(val)
                 .with_context(|| format!("bindings.ini line {line_no}: invalid VehicleAutoCenter"))?
                 .to_owned();
@@ -456,9 +464,12 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
                 .with_context(|| format!("bindings.ini line {line_no}: invalid NativeActions"))?;
             continue;
         }
-        if key.eq_ignore_ascii_case("WheelWeaponSwitch") || key.eq_ignore_ascii_case("wheel_weapon_switch") {
-            b.wheel_weapon_switch = parse_flag(val)
-                .with_context(|| format!("bindings.ini line {line_no}: invalid WheelWeaponSwitch"))?;
+        if key.eq_ignore_ascii_case("WheelWeaponSwitch")
+            || key.eq_ignore_ascii_case("wheel_weapon_switch")
+        {
+            b.wheel_weapon_switch = parse_flag(val).with_context(|| {
+                format!("bindings.ini line {line_no}: invalid WheelWeaponSwitch")
+            })?;
             continue;
         }
         if key.eq_ignore_ascii_case("SprintMode") {
@@ -510,8 +521,13 @@ fn parse_with_extras(text: &str, mut keep: impl FnMut(&str)) -> Result<Bindings>
     // an older bindings.ini that never specified them.
     // Existing files can already use N for a different action. Keep that
     // key and serialize Horn = none instead of masking it on the next save.
-    let horn_key_taken = b.keys.values().flatten().any(|key| key == "N" || key == "0x4E");
-    let pitch_explicit = seen_actions.contains("AircraftPitchForward") || seen_actions.contains("AircraftPitchBack");
+    let horn_key_taken = b
+        .keys
+        .values()
+        .flatten()
+        .any(|key| key == "N" || key == "0x4E");
+    let pitch_explicit =
+        seen_actions.contains("AircraftPitchForward") || seen_actions.contains("AircraftPitchBack");
     for &action in BACKFILL_ACTIONS {
         if pitch_explicit && matches!(action, "AircraftPitchForward" | "AircraftPitchBack") {
             continue;
@@ -582,7 +598,9 @@ pub fn validate_and_normalize(mut b: Bindings) -> Result<Bindings> {
 pub fn format_ini(b: &Bindings) -> String {
     let mut out = String::new();
     out.push_str("# Edit while the game is closed, or live via F10 -> Controls.\n");
-    out.push_str("# Multiple keys for one button are separated by commas. Mouse1 = left, Mouse2 = right.\n");
+    out.push_str(
+        "# Multiple keys for one button are separated by commas. Mouse1 = left, Mouse2 = right.\n",
+    );
     out.push_str(&format!(
         "# These actions accept only one key each: {}\n",
         SINGLE_KEY_ACTIONS.join(", ")
@@ -590,7 +608,7 @@ pub fn format_ini(b: &Bindings) -> String {
     out.push_str("# A-Z, 0-9, named keys (CapsLock, Shift, Ctrl, Alt, Mouse1..5, WheelUp/WheelDown, F1..F12,\n");
     out.push_str("# Num0..Num9, Arrows), or Windows virtual key codes such as 0xA2.\n");
     out.push_str("# Live hotkeys: F5 = on-foot mode, F6 = cursor lock, F7 = first-person, F8 = auto-center, [/] = AimSensitivity\n");
-    out.push_str("# Enabled = 0 disables VODKA's mouse and keyboard input.\n");
+    out.push_str("# Enabled = 0 disables OBSIDIAN's mouse and keyboard input.\n");
     out.push_str(&format!("Enabled = {}\n", u8::from(b.enabled)));
     out.push_str(&format!("Sensitivity = {}\n", b.sensitivity));
     out.push_str(&format!("NativeAim = {}\n", u8::from(b.native_aim)));
@@ -598,10 +616,16 @@ pub fn format_ini(b: &Bindings) -> String {
     out.push_str(&format!("InvertY = {}\n", u8::from(b.invert_y)));
     out.push_str(&format!("MenuMouse = {}\n", u8::from(b.menu_mouse)));
     out.push_str(&format!("Prompts = {}\n", b.prompts));
-    out.push_str(&format!("KeyboardDriving = {}\n", u8::from(b.keyboard_driving)));
+    out.push_str(&format!(
+        "KeyboardDriving = {}\n",
+        u8::from(b.keyboard_driving)
+    ));
     out.push_str(&format!("VehicleAutoCenter = {}\n", b.vehicle_auto_center));
     out.push_str(&format!("NativeActions = {}\n", u8::from(b.native_actions)));
-    out.push_str(&format!("WheelWeaponSwitch = {}\n", u8::from(b.wheel_weapon_switch)));
+    out.push_str(&format!(
+        "WheelWeaponSwitch = {}\n",
+        u8::from(b.wheel_weapon_switch)
+    ));
 
     let write_action = |out: &mut String, action: &str, write_none: bool| {
         if let Some(list) = b.keys.get(action)
@@ -711,19 +735,22 @@ fn write_bindings(path: &Path, clean: Bindings, extras: &str) -> Result<Bindings
 /// Lenient read of the `Enabled` switch (last valid line wins, like `parse`),
 /// so a reset keeps it even when the rest of the file no longer parses.
 fn scan_enabled(text: &str) -> Option<bool> {
-    text.trim_start_matches('\u{FEFF}').lines().rev().find_map(|raw| {
-        let (key, val) = raw.split('#').next().unwrap_or("").split_once('=')?;
-        if key.trim().eq_ignore_ascii_case("Enabled") {
-            parse_flag(val)
-        } else {
-            None
-        }
-    })
+    text.trim_start_matches('\u{FEFF}')
+        .lines()
+        .rev()
+        .find_map(|raw| {
+            let (key, val) = raw.split('#').next().unwrap_or("").split_once('=')?;
+            if key.trim().eq_ignore_ascii_case("Enabled") {
+                parse_flag(val)
+            } else {
+                None
+            }
+        })
 }
 
 /// Restores the default keybinds but keeps the on-disk `Enabled` switch: the
 /// Keybinds tab neither shows nor owns it, so a reset must not silently turn
-/// VODKA's mouse and keyboard back on for TrueKeys / input-mod users.
+/// OBSIDIAN's mouse and keyboard back on for TrueKeys / input-mod users.
 pub fn reset(path: &Path) -> Result<BindingsPayload> {
     let mut defaults = Bindings::default();
     if let Some(enabled) = scan_enabled(&settings::read_optional(path)?) {
@@ -754,7 +781,7 @@ mod tests {
 
     #[test]
     fn enabled_off_survives_load_save_and_reset() {
-        // TrueKeys / input-mod users turn VODKA's mouse and keyboard off by
+        // TrueKeys / input-mod users turn OBSIDIAN's mouse and keyboard off by
         // hand; saving from the Keybinds tab must not turn it back on.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("bindings.ini");
@@ -803,7 +830,12 @@ mod tests {
         assert!(!recovered.native_aim);
         assert_eq!(recovered.sensitivity, 0.135);
         assert_eq!(parse(&format_ini(&recovered)).unwrap().sensitivity, 0.135);
-        assert_eq!(parse("NativeAim = 0\nSensitivity = 0.09").unwrap().sensitivity, 0.09);
+        assert_eq!(
+            parse("NativeAim = 0\nSensitivity = 0.09")
+                .unwrap()
+                .sensitivity,
+            0.09
+        );
         assert_eq!(parse("NativeAim = 0\nA = none").unwrap().sensitivity, 0.045);
         assert_eq!(parse("Enabled = 0").unwrap().sensitivity, 0.045);
         assert_eq!(recovered.keys, Bindings::default().keys);
@@ -853,7 +885,8 @@ mod tests {
 
     #[test]
     fn legacy_bindings_backfill_native_actions_without_clobbering_custom_keys() {
-        let legacy = "Sensitivity = 0.12\nMoveUp = W\nA = Enter\nSprint = Shift\nSprintMode = click\n";
+        let legacy =
+            "Sensitivity = 0.12\nMoveUp = W\nA = Enter\nSprint = Shift\nSprintMode = click\n";
         let parsed = parse(legacy).expect("legacy ini should parse");
         assert_eq!(parsed.keys["A"], vec!["Enter"]);
         assert_eq!(parsed.keys["Sprint"], vec!["Shift"]);
@@ -944,9 +977,31 @@ mod tests {
     fn reads_what_the_game_writes() {
         // Named keys and punctuation emitted by the in-game F10 menu.
         for name in [
-            "Mouse1", "Mouse5", "WheelUp", "Backspace", "LShift", "RCtrl", "LAlt", "CapsLock", "Esc",
-            "PageUp", "Insert", "Num0", "F12", "Semicolon", "Equals", "Comma", "Minus", "Period",
-            "Slash", "Grave", "LBracket", "Backslash", "RBracket", "Quote", "0x7C",
+            "Mouse1",
+            "Mouse5",
+            "WheelUp",
+            "Backspace",
+            "LShift",
+            "RCtrl",
+            "LAlt",
+            "CapsLock",
+            "Esc",
+            "PageUp",
+            "Insert",
+            "Num0",
+            "F12",
+            "Semicolon",
+            "Equals",
+            "Comma",
+            "Minus",
+            "Period",
+            "Slash",
+            "Grave",
+            "LBracket",
+            "Backslash",
+            "RBracket",
+            "Quote",
+            "0x7C",
         ] {
             assert!(normalize_key(name).is_ok(), "{name}");
         }
@@ -990,11 +1045,15 @@ mod tests {
     fn an_unbound_row_does_not_remove_keys_from_another_row() {
         // The game adds the keys of every row of a button, axis, Sprint or
         // Focus; a `none` row adds nothing and removes nothing.
-        let parsed = parse("A = Shift\nA = none\nSprint = none\nSprint = Z\nFocus = Mouse4\nFocus = off\n").unwrap();
+        let parsed =
+            parse("A = Shift\nA = none\nSprint = none\nSprint = Z\nFocus = Mouse4\nFocus = off\n")
+                .unwrap();
         assert_eq!(parsed.keys["A"], vec!["Shift"]);
         assert_eq!(parsed.keys["Sprint"], vec!["Z"]);
         assert_eq!(parsed.keys["Focus"], vec!["Mouse4"]);
         // Single-key actions: the last row wins, `none` included.
-        assert!(parse("Headlights = H\nHeadlights = none\n").unwrap().keys["Headlights"].is_empty());
+        assert!(
+            parse("Headlights = H\nHeadlights = none\n").unwrap().keys["Headlights"].is_empty()
+        );
     }
 }

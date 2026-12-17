@@ -3,6 +3,10 @@ name = "larp-launcher"
 version = "0.7.0"
 edition = "2024"
 
+[[bin]]
+name = "obsidian-launcher"
+path = "src/main.rs"
+
 [workspace]
 
 [build-dependencies]

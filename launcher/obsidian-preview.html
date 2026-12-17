@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#08090d">
+  <title>OBSIDIAN — UI Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/obsidian-preview.css">
+</head>
+<body>
+<!-- =====================================
+     SPLASH SCREEN
+===================================== -->
+
+<div id="splash" aria-hidden="true">
+  <div class="splash-content">
+
+    <svg class="crystal" viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g stroke-linejoin="round" stroke-width="1.1">
+
+        <path class="crystal-piece p1"
+          d="M80 9 L111 35 L98 78 L80 91 L62 78 L49 35 Z"
+          fill="#252333" stroke="#8271B8"/>
+
+        <path class="crystal-piece p2"
+          d="M80 9 L111 35 L80 43 Z"
+          fill="#5B4C85" stroke="#A99AE0"/>
+
+        <path class="crystal-piece p3"
+          d="M80 9 L49 35 L80 43 Z"
+          fill="#373047" stroke="#8172AC"/>
+
+        <path class="crystal-piece p4"
+          d="M49 35 L62 78 L30 96 L17 58 Z"
+          fill="#171820" stroke="#62577F"/>
+
+        <path class="crystal-piece p5"
+          d="M111 35 L143 58 L130 96 L98 78 Z"
+          fill="#282438" stroke="#8B7CB5"/>
+
+        <path class="crystal-piece p6"
+          d="M62 78 L80 91 L98 78 L130 96 L108 133 L52 133 L30 96 Z"
+          fill="#171923" stroke="#756794"/>
+
+        <path class="crystal-piece p7"
+          d="M80 91 L80 133 L52 133 L62 78 Z"
+          fill="#39314D" stroke="#9382C0"/>
+
+        <path class="crystal-piece p7"
+          d="M80 91 L98 78 L108 133 L80 133 Z"
+          fill="#242033" stroke="#776A9D"/>
+
+        <path class="crystal-piece p7"
+          d="M17 58 L49 35 L30 96 Z"
+          fill="#252331" stroke="#776A9D"/>
+
+        <path class="crystal-piece p7"
+          d="M143 58 L111 35 L130 96 Z"
+          fill="#393047" stroke="#A091C9"/>
+
+      </g>
+    </svg>
+
+    <div class="splash-word" id="splashWord" aria-label="OBSIDIAN">
+      <span>O</span><span>B</span><span>S</span><span>I</span>
+      <span>D</span><span>I</span><span>A</span><span>N</span>
+    </div>
+
+  </div>
+</div>
+
+<div class="scroll-progress" id="scrollProgress"></div>
+
+<!-- =====================================
+     LIVE TELEMETRY SIDEBAR
+===================================== -->
+
+<div class="telemetry-overlay" id="telemetryOverlay"></div>
+<aside class="telemetry-sidebar" id="telemetrySidebar" aria-hidden="true">
+  <div class="telemetry-sidebar-header">
+    <div>
+      <div class="eyebrow" style="margin-bottom:4px">RUNTIME</div>
+      <h3>Live Telemetry</h3>
+    </div>
+    <button class="button subtle" id="closeTelemetry" aria-label="Close telemetry">✕</button>
+  </div>
+  <div class="telemetry-sidebar-body">
+    <div class="telemetry-metric">
+      <div class="telemetry-metric-label">Frame Rate</div>
+      <div class="telemetry-metric-value">— <span class="telemetry-metric-unit">FPS</span></div>
+      <div class="telemetry-metric-desc">Waiting for game process.</div>
+    </div>
+    <div class="telemetry-metric">
+      <div class="telemetry-metric-label">GPU Usage</div>
+      <div class="telemetry-metric-value">— <span class="telemetry-metric-unit">%</span></div>
+      <div class="telemetry-metric-desc">Waiting for hardware telemetry.</div>
+    </div>
+    <div class="telemetry-metric">
+      <div class="telemetry-metric-label">CPU Usage</div>
+      <div class="telemetry-metric-value">— <span class="telemetry-metric-unit">%</span></div>
+      <div class="telemetry-metric-desc">Waiting for process telemetry.</div>
+    </div>
+    <div class="telemetry-metric">
+      <div class="telemetry-metric-label">Memory Usage</div>
+      <div class="telemetry-metric-value">— <span class="telemetry-metric-unit">GB</span></div>
+      <div class="telemetry-metric-desc">Waiting for process telemetry.</div>
+    </div>
+    <div class="telemetry-metric">
+      <div class="telemetry-metric-label">VRAM</div>
+      <div class="telemetry-metric-value">— <span class="telemetry-metric-unit">GB</span></div>
+      <div class="telemetry-metric-desc">Waiting for GPU telemetry.</div>
+    </div>
+    <div class="telemetry-metric">
+      <div class="telemetry-metric-label">Temperature</div>
+      <div class="telemetry-metric-value">— <span class="telemetry-metric-unit">°C</span></div>
+      <div class="telemetry-metric-desc">Waiting for sensor data.</div>
+    </div>
+  </div>
+</aside>
+
+<!-- =====================================
+     MAIN APPLICATION
+===================================== -->
+
+<div id="app">
+  <div class="app-shell">
+
+    <header class="topbar">
+      <nav class="nav-island" aria-label="Main navigation">
+
+        <div class="brand-mini">
+          <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M20 3L31 12L27 27L20 35L13 27L9 12L20 3Z"
+              fill="#8B75D6" fill-opacity=".18" stroke="#A995F0" stroke-width="1.5"/>
+            <path d="M20 3L31 12L20 16L9 12L20 3Z"
+              fill="#A995F0" fill-opacity=".5"/>
+            <path d="M9 12L13 27L20 35L20 16L9 12Z"
+              fill="#65528E" fill-opacity=".65"/>
+            <path d="M31 12L27 27L20 35L20 16L31 12Z"
+              fill="#40365D" fill-opacity=".8"/>
+          </svg>
+          OBSIDIAN
+        </div>
+
+        <div class="nav-divider"></div>
+
+        <button class="nav-button active" data-page="play">Play</button>
+        <button class="nav-button" data-page="setup">Setup</button>
+        <button class="nav-button" data-page="settings">Settings</button>
+        <button class="nav-button" data-page="mods">Mods</button>
+        <button class="nav-button" data-page="runtimes">Runtimes</button>
+        <button class="nav-button" data-page="updates">Updates</button>
+        <button class="nav-button" data-page="console">Console</button>
+
+      </nav>
+    </header>
+
+    <main>
+
+      <!-- PLAY -->
+      <section class="page active" id="page-play">
+
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">OVERVIEW / 01</div>
+            <h1>Play</h1>
+            <p>Launch the game and review session status.</p>
+          </div>
+          <button class="button subtle" id="openTelemetry">◉ Live Telemetry</button>
+        </div>
+
+        <!-- Play button + playtime -->
+        <div class="play-hero reveal">
+          <div class="card play-action-card">
+            <button class="button primary play-btn" id="mainPlayBtn">Play</button>
+            <div class="play-btn-hint" id="playBtnHint">
+              Setup is incomplete. Open Setup to continue.
+            </div>
+          </div>
+
+          <div class="card playtime-card">
+            <div class="card-header">
+              <h3>Playtime</h3>
+              <span class="status neutral">Session</span>
+            </div>
+            <div class="playtime-grid">
+              <div class="playtime-block">
+                <div class="playtime-label">Total Playtime</div>
+                <div class="playtime-value" id="totalPlaytime">0h 00m</div>
+                <div class="playtime-sub">All-time</div>
+              </div>
+              <div class="playtime-block">
+                <div class="playtime-label">Current Session</div>
+                <div class="playtime-value" id="sessionPlaytime">0h 00m</div>
+                <div class="playtime-sub">Game runtime</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hardware usage -->
+        <div class="section-title reveal">
+          <h2>System Load</h2>
+          <span>CPU · RAM · GPU · SSD</span>
+        </div>
+
+        <div class="card reveal">
+          <div class="hardware-grid">
+            <div class="hw-item">
+              <div class="hw-label">CPU</div>
+              <div class="hw-value" id="hwCpu">—%</div>
+              <div class="hw-bar"><span style="--value:0%"></span></div>
+              <div class="hw-detail">Not connected</div>
+            </div>
+            <div class="hw-item">
+              <div class="hw-label">RAM</div>
+              <div class="hw-value" id="hwRam">—%</div>
+              <div class="hw-bar"><span style="--value:0%"></span></div>
+              <div class="hw-detail">Not connected</div>
+            </div>
+            <div class="hw-item">
+              <div class="hw-label">GPU</div>
+              <div class="hw-value" id="hwGpu">—%</div>
+              <div class="hw-bar"><span style="--value:0%"></span></div>
+              <div class="hw-detail">Not connected</div>
+            </div>
+            <div class="hw-item">
+              <div class="hw-label">SSD</div>
+              <div class="hw-value" id="hwSsd">—%</div>
+              <div class="hw-bar"><span style="--value:0%"></span></div>
+              <div class="hw-detail">Not connected</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Preloading pipeline -->
+        <div class="section-title reveal">
+          <h2>Preloading Pipeline</h2>
+          <span>BEFORE FIRST LAUNCH</span>
+        </div>
+
+        <div class="card pipeline-card reveal">
+          <div class="card-header">
+            <h3>Pipeline Preparation</h3>
+            <span class="status warning" id="pipelineStatus">Recommended</span>
+          </div>
+
+          <div class="pipeline-hint">
+            پیشنهاد می‌شود قبل از ورود به بازی، ابتدا pipelineها را لود کنید.
+          </div>
+
+          <div class="pipeline-meta">
+            <span class="pipeline-count" id="pipelineCount">0 / 0 identified</span>
+            <span class="pipeline-eta" id="pipelineEta">ETA —</span>
+          </div>
+
+          <div class="pipeline-bar">
+            <span id="pipelineBar" style="--value:0%"></span>
+          </div>
+
+          <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
+            <button class="button primary" id="startPipeline" data-demo-action="Pipeline preload">
+              Start preloading
+            </button>
+            <button class="button subtle" data-demo-action="Skip pipeline">
+              Skip for now
+            </button>
+          </div>
+        </div>
+
+        <!-- Installation paths (kept light) -->
+        <div class="section-title reveal">
+          <h2>Installation Paths</h2>
+          <span>PATH CONFIGURATION</span>
+        </div>
+
+        <div class="card reveal">
+          <div class="path-row">
+            <div class="path-info">
+              <strong>Game Directory</strong>
+              <span id="gamePathDisplay">Not configured</span>
+            </div>
+            <button class="button" data-page-link="setup">Open Setup</button>
+          </div>
+
+          <div class="path-row">
+            <div class="path-info">
+              <strong>OBSIDIAN Runtime</strong>
+              <span>Not detected</span>
+            </div>
+            <span class="status warning">Not found</span>
+          </div>
+
+          <div class="path-row">
+            <div class="path-info">
+              <strong>Shader Cache</strong>
+              <span>Not configured</span>
+            </div>
+            <span class="status neutral">Unknown</span>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- SETUP -->
+      <section class="page" id="page-setup">
+
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">CONFIGURATION / 02</div>
+            <h1>PC Setup</h1>
+            <p>Configure paths and review installation requirements.</p>
+          </div>
+        </div>
+
+        <div class="grid two">
+
+          <div class="card reveal">
+            <div class="card-header">
+              <h3>Game Installation</h3>
+              <span class="status warning" id="setupPathStatus">Not configured</span>
+            </div>
+
+            <p class="card-description">Set the directory containing the game installation.</p>
+
+            <label class="small muted" for="gamePath" style="display:block;margin-top:18px">
+              Game directory
+            </label>
+
+            <div class="input-row">
+              <input class="text-input" id="gamePath" placeholder="Select game directory">
+              <button class="button" id="saveGamePath">Save</button>
+            </div>
+
+            <p class="card-description" style="margin-top:12px">
+              This preview stores the path only in the current browser session.
+            </p>
+          </div>
+
+          <div class="card reveal">
+            <div class="card-header">
+              <h3>Installation Diagnostics</h3>
+              <span class="status neutral">Not run</span>
+            </div>
+
+            <div class="setup-step">
+              <div class="step-number">01</div>
+              <div>
+                <strong>Game files</strong>
+                <p>Check the selected game directory and required files.</p>
+              </div>
+            </div>
+
+            <div class="setup-step">
+              <div class="step-number">02</div>
+              <div>
+                <strong>Runtime files</strong>
+                <p>Verify OBSIDIAN runtime availability and integrity.</p>
+              </div>
+            </div>
+
+            <div class="setup-step">
+              <div class="step-number">03</div>
+              <div>
+                <strong>Configuration</strong>
+                <p>Validate launcher configuration and required settings.</p>
+              </div>
+            </div>
+
+            <button class="button primary" style="margin-top:15px" data-demo-action="Installation diagnostics">
+              Run diagnostics
+            </button>
+          </div>
+
+        </div>
+
+        <div class="section-title reveal">
+          <h2>Installation Components</h2>
+          <span>OVERVIEW</span>
+        </div>
+
+        <div class="card reveal">
+          <div class="list-item">
+            <div class="list-item-main">
+              <div class="item-icon">L</div>
+              <div>
+                <strong>OBSIDIAN Launcher</strong>
+                <p>obsidian-launcher.exe</p>
+              </div>
+            </div>
+            <span class="status neutral">Preview</span>
+          </div>
+
+          <div class="list-item">
+            <div class="list-item-main">
+              <div class="item-icon">R</div>
+              <div>
+                <strong>OBSIDIAN Runtime</strong>
+                <p>obsidian.exe</p>
+              </div>
+            </div>
+            <span class="status neutral">Preview</span>
+          </div>
+
+          <div class="list-item">
+            <div class="list-item-main">
+              <div class="item-icon">U</div>
+              <div>
+                <strong>Installer Package</strong>
+                <p>OBSIDIAN-Setup.exe</p>
+              </div>
+            </div>
+            <span class="status neutral">Preview</span>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="page" id="page-settings">
+
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">PREFERENCES / 03</div>
+            <h1>Settings</h1>
+            <p>Configure graphics, controls and launcher behavior.</p>
+          </div>
+        </div>
+
+        <div class="settings-layout">
+
+          <div class="card settings-menu">
+            <button class="settings-tab active" data-settings="graphics">Graphics</button>
+            <button class="settings-tab" data-settings="upscaling">Upscaling & Frame Gen</button>
+            <button class="settings-tab" data-settings="controls">Controls</button>
+            <button class="settings-tab" data-settings="game">Game & Paths</button>
+            <button class="settings-tab" data-settings="advanced">Advanced</button>
+            <button class="settings-tab" data-settings="appearance">Appearance</button>
+            <button class="settings-tab" data-settings="language">Language</button>
+          </div>
+
+          <div class="settings-content">
+
+            <div class="settings-panel active" id="settings-graphics">
+              <div class="card">
+                <div class="card-header">
+                  <h3>Graphics</h3>
+                  <span class="status neutral">Preview settings</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Optimize graphics configuration</strong>
+                    <p>Apply the selected graphics profile.</p>
+                  </div>
+                  <button class="toggle on" aria-label="Toggle graphics optimization"></button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Ultrawide support</strong>
+                    <p>Enable ultrawide display configuration.</p>
+                  </div>
+                  <button class="toggle" aria-label="Toggle ultrawide support"></button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Automatic graphics profile</strong>
+                    <p>Choose a profile based on detected hardware.</p>
+                  </div>
+                  <button class="toggle on" aria-label="Toggle automatic graphics profile"></button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Graphics preset</strong>
+                    <p>Preferred configuration profile.</p>
+                  </div>
+                  <select class="select-input" style="max-width:145px">
+                    <option>Balanced</option>
+                    <option>Performance</option>
+                    <option>Quality</option>
+                    <option>Custom</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-panel" id="settings-upscaling">
+              <div class="card">
+                <div class="card-header">
+                  <h3>Upscaling & Frame Generation</h3>
+                  <span class="status neutral">Preview settings</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Upscaling</strong>
+                    <p>Configure supported upscaling technologies.</p>
+                  </div>
+                  <select class="select-input" style="max-width:145px">
+                    <option>Auto</option>
+                    <option>Disabled</option>
+                    <option>DLSS</option>
+                    <option>FSR</option>
+                    <option>XeSS</option>
+                  </select>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Frame Generation</strong>
+                    <p>Configure frame generation where supported.</p>
+                  </div>
+                  <button class="toggle" aria-label="Toggle frame generation"></button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Sharpening</strong>
+                    <p>Image sharpening configuration.</p>
+                  </div>
+                  <button class="toggle on" aria-label="Toggle sharpening"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-panel" id="settings-controls">
+              <div class="card">
+                <div class="card-header">
+                  <h3>Controls</h3>
+                  <span class="status neutral">Preview settings</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Keyboard shortcuts</strong>
+                    <p>Configure launcher keyboard shortcuts.</p>
+                  </div>
+                  <button class="button" data-demo-action="Keyboard shortcuts">Configure</button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Controller support</strong>
+                    <p>Enable controller-related launcher options.</p>
+                  </div>
+                  <button class="toggle on" aria-label="Toggle controller support"></button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Input profile</strong>
+                    <p>Choose the preferred control profile.</p>
+                  </div>
+                  <select class="select-input" style="max-width:145px">
+                    <option>Default</option>
+                    <option>Custom</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-panel" id="settings-game">
+              <div class="card">
+                <div class="card-header">
+                  <h3>Game & Paths</h3>
+                  <span class="status neutral">Path settings</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Game directory</strong>
+                    <p>Set the location of the game installation.</p>
+                  </div>
+                  <button class="button" data-page-link="setup">Open Setup</button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Runtime directory</strong>
+                    <p>Configure the OBSIDIAN runtime location.</p>
+                  </div>
+                  <button class="button" data-demo-action="Runtime directory">Browse</button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Shader cache directory</strong>
+                    <p>Configure shader cache storage.</p>
+                  </div>
+                  <button class="button" data-demo-action="Shader cache directory">Browse</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-panel" id="settings-advanced">
+              <div class="card">
+                <div class="card-header">
+                  <h3>Advanced</h3>
+                  <span class="status warning">Use with care</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Debug logging</strong>
+                    <p>Enable detailed launcher diagnostic logs.</p>
+                  </div>
+                  <button class="toggle" aria-label="Toggle debug logging"></button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Automatic update checks</strong>
+                    <p>Check for new launcher versions automatically.</p>
+                  </div>
+                  <button class="toggle on" aria-label="Toggle automatic update checks"></button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Configuration backup</strong>
+                    <p>Manage configuration backups and restore points.</p>
+                  </div>
+                  <button class="button" data-demo-action="Configuration backup">Manage</button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Reset settings</strong>
+                    <p>Restore default launcher preferences.</p>
+                  </div>
+                  <button class="button danger" id="resetSettings">Reset</button>
+                </div>
+              </div>
+
+              <div class="card" style="margin-top:13px">
+                <div class="card-header"><h3>Update Management</h3></div>
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Version history</strong>
+                    <p>Review installed and previous versions.</p>
+                  </div>
+                  <button class="button" data-demo-action="Version history">View history</button>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Rollback</strong>
+                    <p>Return to a previously installed version.</p>
+                  </div>
+                  <button class="button" data-demo-action="Rollback">Manage</button>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Check for updates</strong>
+                    <p>Check the configured update source.</p>
+                  </div>
+                  <button class="button primary" data-page-link="updates">Open Updates</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-panel" id="settings-appearance">
+              <div class="card">
+                <div class="card-header"><h3>Appearance</h3></div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Interface theme</strong>
+                    <p>Choose the launcher appearance.</p>
+                  </div>
+                  <select class="select-input" style="max-width:145px">
+                    <option>Obsidian Dark</option>
+                    <option>Midnight</option>
+                    <option>Light</option>
+                  </select>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Interface animations</strong>
+                    <p>Enable subtle page and interface transitions.</p>
+                  </div>
+                  <button class="toggle on" aria-label="Toggle interface animations"></button>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Compact layout</strong>
+                    <p>Reduce spacing between interface elements.</p>
+                  </div>
+                  <button class="toggle" aria-label="Toggle compact layout"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-panel" id="settings-language">
+              <div class="card">
+                <div class="card-header"><h3>Language</h3></div>
+
+                <div class="setting-row">
+                  <div class="setting-copy">
+                    <strong>Interface language</strong>
+                    <p>Select the launcher language.</p>
+                  </div>
+                  <select class="select-input" style="max-width:145px">
+                    <option>English</option>
+                    <option>فارسی</option>
+                    <option>Deutsch</option>
+                    <option>Français</option>
+                  </select>
+                </div>
+
+                <p class="card-description" style="margin-top:13px">
+                  Language availability depends on the installed localization files.
+                </p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </section>
+
+      <!-- MODS -->
+      <section class="page" id="page-mods">
+
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">EXTENSIONS / 04</div>
+            <h1>Mods</h1>
+            <p>Manage installed modifications and their status.</p>
+          </div>
+          <button class="button primary" data-demo-action="Add mod">+ Add mod</button>
+        </div>
+
+        <div class="card reveal">
+          <div class="card-header">
+            <h3>Installed Mods</h3>
+            <span class="status neutral">Example entries</span>
+          </div>
+
+          <div class="list-item">
+            <div class="list-item-main">
+              <div class="item-icon">01</div>
+              <div>
+                <strong>Graphics Enhancement</strong>
+                <p>Example mod entry · Version 1.0</p>
+              </div>
+            </div>
+            <button class="toggle on" aria-label="Toggle Graphics Enhancement"></button>
+          </div>
+
+          <div class="list-item">
+            <div class="list-item-main">
+              <div class="item-icon">02</div>
+              <div>
+                <strong>Visual Adjustments</strong>
+                <p>Example mod entry · Version 1.2</p>
+              </div>
+            </div>
+            <button class="toggle" aria-label="Toggle Visual Adjustments"></button>
+          </div>
+
+          <div class="list-item">
+            <div class="list-item-main">
+              <div class="item-icon">03</div>
+              <div>
+                <strong>Interface Tweaks</strong>
+                <p>Example mod entry · Version 1.1</p>
+              </div>
+            </div>
+            <button class="toggle on" aria-label="Toggle Interface Tweaks"></button>
+          </div>
+        </div>
+
+        <div class="section-title reveal">
+          <h2>Mod Management</h2>
+          <span>TOOLS</span>
+        </div>
+
+        <div class="grid two">
+          <div class="card reveal">
+            <div class="card-header"><h3>Import</h3></div>
+            <p class="card-description">Import a compatible mod package.</p>
+            <button class="button" style="margin-top:15px" data-demo-action="Import mod">Import package</button>
+          </div>
+
+          <div class="card reveal">
+            <div class="card-header"><h3>Mod Validation</h3></div>
+            <p class="card-description">Validate mod files and compatibility.</p>
+            <button class="button" style="margin-top:15px" data-demo-action="Validate mods">Validate mods</button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- RUNTIMES -->
+      <section class="page" id="page-runtimes">
+
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">ENVIRONMENT / 05</div>
+            <h1>Runtimes</h1>
+            <p>Runtime package management and validation.</p>
+          </div>
+          <button class="button" data-demo-action="Refresh runtimes">↻ Refresh</button>
+        </div>
+
+        <div class="card reveal">
+          <div class="card-header">
+            <h3>Runtime Packages</h3>
+            <span class="status neutral">Not detected</span>
+          </div>
+
+          <div class="list-item">
+            <div class="list-item-main">
+              <div class="item-icon">O</div>
+              <div>
+                <strong>OBSIDIAN Runtime</strong>
+                <p>Core runtime · obsidian.exe</p>
+              </div>
+            </div>
+            <span class="status warning">Not installed</span>
+          </div>
+
+          <div class="list-item">
+            <div class="list-item-main">
+              <div class="item-icon">D</div>
+              <div>
+                <strong>Runtime Dependencies</strong>
+                <p>Required supporting components</p>
+              </div>
+            </div>
+            <span class="status neutral">Not checked</span>
+          </div>
+
+          <div class="list-item">
+            <div class="list-item-main">
+              <div class="item-icon">S</div>
+              <div>
+                <strong>Shader Components</strong>
+                <p>Shader preparation and cache components</p>
+              </div>
+            </div>
+            <span class="status neutral">Not checked</span>
+          </div>
+        </div>
+
+        <div class="section-title reveal">
+          <h2>Runtime Operations</h2>
+          <span>MANAGEMENT</span>
+        </div>
+
+        <div class="grid three">
+          <div class="card reveal">
+            <div class="card-header"><h3>Install</h3></div>
+            <p class="card-description">Install the selected runtime package.</p>
+            <button class="button primary" style="margin-top:16px" data-demo-action="Install runtime">Install</button>
+          </div>
+
+          <div class="card reveal">
+            <div class="card-header"><h3>Repair</h3></div>
+            <p class="card-description">Repair an existing runtime installation.</p>
+            <button class="button" style="margin-top:16px" data-demo-action="Repair runtime">Repair</button>
+          </div>
+
+          <div class="card reveal">
+            <div class="card-header"><h3>Verify</h3></div>
+            <p class="card-description">Verify runtime package integrity.</p>
+            <button class="button" style="margin-top:16px" data-demo-action="Verify runtime">Verify</button>
+          </div>
+        </div>
+
+        <div class="section-title reveal">
+          <h2>Package Information</h2>
+          <span>RELEASE</span>
+        </div>
+
+        <div class="card reveal">
+          <div class="path-row">
+            <div class="path-info">
+              <strong>Runtime executable</strong>
+              <span>obsidian.exe</span>
+            </div>
+            <span class="status neutral">Not installed</span>
+          </div>
+
+          <div class="path-row">
+            <div class="path-info">
+              <strong>Release archive</strong>
+              <span>obsidian-win64.zip</span>
+            </div>
+            <span class="status neutral">Not downloaded</span>
+          </div>
+
+          <div class="path-row">
+            <div class="path-info">
+              <strong>Integrity manifest</strong>
+              <span>SHA256SUMS.txt</span>
+            </div>
+            <span class="status neutral">Not verified</span>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- UPDATES -->
+      <section class="page" id="page-updates">
+
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">RELEASE / 06</div>
+            <h1>Updates</h1>
+            <p>Check for launcher and runtime updates.</p>
+          </div>
+          <button class="button primary" id="checkUpdateBtn">Check for updates</button>
+        </div>
+
+        <div class="update-status-banner reveal" id="updateBanner">
+          <div class="update-status-text">
+            <strong id="updateTitle">You are up to date</strong>
+            <p id="updateSubtitle">Current version 0.1.0 · Last checked never</p>
+          </div>
+          <span class="status good" id="updateBadge">Current</span>
+        </div>
+
+        <div class="grid two">
+          <div class="card reveal">
+            <div class="card-header">
+              <h3>Available Update</h3>
+              <span class="status neutral" id="availableStatus">None</span>
+            </div>
+            <p class="card-description" id="availableDesc">
+              No newer version detected. Press “Check for updates” to query the update source.
+            </p>
+            <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="button primary" id="installUpdateBtn" disabled>
+                Install update
+              </button>
+              <button class="button subtle" data-demo-action="Release notes">
+                Release notes
+              </button>
+            </div>
+          </div>
+
+          <div class="card reveal">
+            <div class="card-header">
+              <h3>Version Info</h3>
+              <span class="status neutral">Local</span>
+            </div>
+            <div class="metric-row">
+              <span>Installed version</span>
+              <strong>0.1.0</strong>
+            </div>
+            <div class="metric-row">
+              <span>Channel</span>
+              <strong>Preview</strong>
+            </div>
+            <div class="metric-row">
+              <span>Update source</span>
+              <strong>Disconnected</strong>
+            </div>
+            <div class="metric-row">
+              <span>Last check</span>
+              <strong id="lastCheckLabel">Never</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-title reveal">
+          <h2>Changelog</h2>
+          <span>RECENT</span>
+        </div>
+
+        <div class="card reveal">
+          <div class="update-changelog" id="updateChangelog">
+            <div class="update-changelog-item">
+              <span class="tag">0.1.0</span>
+              Initial web preview build · UI shell and navigation
+            </div>
+            <div class="update-changelog-item">
+              <span class="tag">—</span>
+              Native runtime connection is not available in this preview.
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- CONSOLE -->
+      <section class="page" id="page-console">
+
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">DIAGNOSTICS / 07</div>
+            <h1>Console</h1>
+            <p>Launcher events and diagnostic output.</p>
+          </div>
+          <button class="button" id="clearConsole">Clear logs</button>
+        </div>
+
+        <div class="console-window reveal">
+          <div class="console-toolbar">
+            <div class="console-dots"><i></i><i></i><i></i></div>
+            <span class="mono muted small">OBSIDIAN / LOG OUTPUT</span>
+            <span class="status good">Active</span>
+          </div>
+
+          <div class="console-content" id="consoleContent">
+            <div class="log-line">
+              <span class="log-time">[00:00:00]</span>
+              <span class="log-type info">INFO</span>
+              <span>OBSIDIAN web preview initialized.</span>
+            </div>
+            <div class="log-line">
+              <span class="log-time">[00:00:01]</span>
+              <span class="log-type success">READY</span>
+              <span>Interface components loaded.</span>
+            </div>
+            <div class="log-line">
+              <span class="log-time">[00:00:02]</span>
+              <span class="log-type warning">NOTICE</span>
+              <span>Native runtime connection is unavailable in this preview.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-title reveal">
+          <h2>Diagnostic Tools</h2>
+          <span>TOOLS</span>
+        </div>
+
+        <div class="grid two">
+          <div class="card reveal">
+            <div class="card-header"><h3>Export Logs</h3></div>
+            <p class="card-description">Export the current diagnostic output.</p>
+            <button class="button" style="margin-top:15px" id="exportLogs">Export logs</button>
+          </div>
+
+          <div class="card reveal">
+            <div class="card-header"><h3>System Diagnostics</h3></div>
+            <p class="card-description">Run the available preview diagnostics.</p>
+            <button class="button" style="margin-top:15px" data-demo-action="System diagnostics">Run diagnostics</button>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <footer class="app-footer">
+      <span>OBSIDIAN · WEB INTERFACE PREVIEW</span>
+      <span>VERSION 0.1.0 · NOT CONNECTED TO RUNTIME</span>
+    </footer>
+
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/src/obsidian-preview.js"></script>
+</body>
+</html>

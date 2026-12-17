@@ -1,4 +1,4 @@
-import type { Definition, LaunchOptions, PathCheckState, Paths, ProcessKind, SettingsTab } from './types'
+﻿import type { Definition, LaunchOptions, PathCheckState, Paths, ProcessKind, SettingsTab } from './types'
 
 const requiredPaths: Record<ProcessKind, (keyof Paths)[]> = {
   play: ['gameDir', 'larpExe', 'dataDir', 'cacheDir'],
@@ -29,7 +29,7 @@ export const pathFields: PathFieldMeta[] = [
   },
   {
     key: 'larpExe',
-    label: 'VODKA Core (vodka.exe)',
+    label: 'OBSIDIAN Core (vodka.exe)',
     shortLabel: 'vodka.exe',
     ext: 'exe',
     help: 'Path to vodka.exe',

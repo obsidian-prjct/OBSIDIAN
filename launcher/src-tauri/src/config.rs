@@ -54,7 +54,9 @@ mod ds_input {
     use super::PlayStationInput;
     use serde::{Deserialize, Deserializer, Serializer};
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<PlayStationInput, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<PlayStationInput, D::Error> {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct SavedInput {
@@ -70,7 +72,10 @@ mod ds_input {
         }))
     }
 
-    pub fn serialize<S: Serializer>(mode: &PlayStationInput, serializer: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(
+        mode: &PlayStationInput,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
         serializer.collect_map([("dsInput", mode)])
     }
 }
@@ -179,7 +184,8 @@ pub fn system_language() -> Option<String> {
         use windows::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
         let mut name = [0u16; 85];
         // SAFETY: the default sort ID is zero. The binding supplies the buffer length.
-        let n = unsafe { LCIDToLocaleName(u32::from(GetUserDefaultUILanguage()), Some(&mut name), 0) };
+        let n =
+            unsafe { LCIDToLocaleName(u32::from(GetUserDefaultUILanguage()), Some(&mut name), 0) };
         if n > 1 {
             return String::from_utf16(&name[..n as usize - 1]).ok();
         }
@@ -465,17 +471,16 @@ pub fn data_dir(path: &Path) -> Result<PathBuf> {
 }
 
 pub fn is_launcher_exe(path: &Path) -> bool {
-    let by_name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|n| {
-            n.eq_ignore_ascii_case("vodka-launcher.exe")
-                || n.eq_ignore_ascii_case("larp-launcher.exe")
-        });
+    let by_name = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+        n.eq_ignore_ascii_case("vodka-launcher.exe") || n.eq_ignore_ascii_case("larp-launcher.exe")
+    });
     if by_name {
         return true;
     }
-    if let (Ok(given), Ok(current)) = (path.canonicalize(), std::env::current_exe().and_then(|p| p.canonicalize())) {
+    if let (Ok(given), Ok(current)) = (
+        path.canonicalize(),
+        std::env::current_exe().and_then(|p| p.canonicalize()),
+    ) {
         return given == current;
     }
     false
@@ -495,7 +500,7 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
                     && path
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case("exe")),
-                "Select the VODKA executable (vodka.exe)"
+                "Select the OBSIDIAN executable (vodka.exe)"
             );
             ensure!(
                 !is_launcher_exe(path),
@@ -542,9 +547,7 @@ pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
         .file_name()
         .and_then(|n| n.to_str())
         .is_some_and(|n| n.eq_ignore_ascii_case("larp.exe"));
-    if is_legacy_name
-        && let Some(parent) = paths.larp_exe.parent()
-    {
+    if is_legacy_name && let Some(parent) = paths.larp_exe.parent() {
         let sibling = parent.join("vodka.exe");
         if sibling.is_file() {
             paths.larp_exe = sibling;
@@ -576,7 +579,10 @@ mod tests {
             (r#"{"launch":{"dsPreferNative":false}}"#, Auto),
             (r#"{"launch":{"dsPreferNative":true}}"#, Native),
             (r#"{"launch":{"dsPreferNative":true,"dsInput":"sdl"}}"#, Sdl),
-            (r#"{"launch":{"dsInput":"auto","dsPreferNative":true}}"#, Auto),
+            (
+                r#"{"launch":{"dsInput":"auto","dsPreferNative":true}}"#,
+                Auto,
+            ),
         ] {
             let config: Config = serde_json::from_str(json).unwrap();
             assert_eq!(config.launch.ds_input, expected);
@@ -598,7 +604,8 @@ mod tests {
 
     #[test]
     fn old_configs_keep_full_preparation_and_modes_round_trip() {
-        let mut config: Config = serde_json::from_str(r#"{"launch": {"lazyPipelines": true}}"#).unwrap();
+        let mut config: Config =
+            serde_json::from_str(r#"{"launch": {"lazyPipelines": true}}"#).unwrap();
         assert_eq!(config.launch.prepare_mode, "full");
         for mode in ["fast", "balanced", "full"] {
             config.launch.prepare_mode = mode.into();

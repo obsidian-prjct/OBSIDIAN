@@ -5,105 +5,132 @@ use super::*;
 pub(super) struct Package {
     entries: Vec<(PathBuf, Vec<u8>)>,
     launcher: Option<Vec<u8>>,
-    vodka: bool,
+    launcher_name: Option<&'static str>,
+    paired_runtime: bool,
 }
 
 pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Package> {
     let mut archive = ZipArchive::new(archive_file).context("Opening downloaded ZIP archive")?;
     let mut entries: Vec<(PathBuf, Vec<u8>)> = Vec::new();
     let mut launcher_bytes: Option<Vec<u8>> = None;
-    let mut installed_vodka_exe = false;
+    let mut launcher_name: Option<&'static str> = None;
 
     let mut paths = std::collections::HashSet::new();
     let mut remaining = MAX_RELEASE_ZIP;
+
     for i in 0..archive.len() {
         let mut member = archive.by_index(i).context("Reading ZIP entry")?;
+
         if member.is_dir() {
             continue;
         }
+
         let Some(rel) = allowed_release_entry(member.name()) else {
             continue;
         };
+
         ensure!(
             paths.insert(rel.to_string_lossy().to_ascii_lowercase()),
             "Duplicate release entry {}",
             rel.display()
         );
+
         ensure!(
             member.size() <= MAX_RELEASE_MEMBER.min(remaining),
             "Archive member {} exceeds size limit",
             rel.display()
         );
+
         let mut bytes = Vec::with_capacity(member.size().min(MAX_RELEASE_MEMBER) as usize);
+
         member
             .by_ref()
             .take(MAX_RELEASE_MEMBER.min(remaining) + 1)
             .read_to_end(&mut bytes)
             .with_context(|| format!("Extracting {}", rel.display()))?;
+
         ensure!(
             bytes.len() as u64 == member.size(),
             "Archive member {} exceeded size limit",
             rel.display()
         );
+
         remaining -= bytes.len() as u64;
-        if rel == Path::new("vodka.exe")
-            || rel == Path::new("larp.exe")
-            || rel == Path::new("vodka-launcher.exe")
-        {
+
+        let is_executable = [
+            "obsidian.exe",
+            "vodka.exe",
+            "larp.exe",
+            "obsidian-launcher.exe",
+            "vodka-launcher.exe",
+        ]
+        .iter()
+        .any(|name| rel == Path::new(name));
+
+        if is_executable {
             ensure!(
                 !bytes.is_empty(),
                 "Empty executable in update: {}",
                 rel.display()
             );
         }
-        if rel == Path::new("vodka-launcher.exe") {
+
+        if rel == Path::new("obsidian-launcher.exe") {
             launcher_bytes = Some(bytes);
-        } else {
-            if rel == Path::new("vodka.exe") {
-                installed_vodka_exe = true;
+            launcher_name = Some("obsidian-launcher.exe");
+        } else if rel == Path::new("vodka-launcher.exe") {
+            // Prefer the OBSIDIAN launcher if both names are present.
+            if launcher_name.is_none() {
+                launcher_bytes = Some(bytes);
+                launcher_name = Some("vodka-launcher.exe");
             }
+        } else {
             entries.push((rel, bytes));
         }
     }
 
+    let core_name = if paths.contains("obsidian.exe") {
+        Some("obsidian.exe")
+    } else if paths.contains("vodka.exe") {
+        Some("vodka.exe")
+    } else if paths.contains("larp.exe") {
+        Some("larp.exe")
+    } else {
+        None
+    };
+
+    let core_name =
+        core_name.context("Downloaded release archive is missing the core executable")?;
+
+    let paired_runtime = core_name != "larp.exe";
+
     ensure!(
-        installed_vodka_exe
-            || entries
-                .iter()
-                .any(|(path, _)| path == Path::new("larp.exe")),
-        "Downloaded release archive is missing the core executable"
-    );
-    ensure!(
-        !installed_vodka_exe || launcher_bytes.is_some(),
-        "Downloaded VODKA release is missing vodka-launcher.exe"
+        !paired_runtime || launcher_bytes.is_some(),
+        "Downloaded OBSIDIAN release is missing its launcher executable"
     );
 
-    // Replace vodka.exe first so if an external game process holds a lock we abort cleanly
-    // before touching shader-replace/ or the launcher executable.
-    let core = if installed_vodka_exe {
-        "vodka.exe"
-    } else {
-        "larp.exe"
-    };
-    entries.sort_by_key(|(rel, _)| rel != Path::new(core));
+    entries.sort_by_key(|(rel, _)| rel != Path::new(core_name));
 
     if let Some(tag) = rollback {
         ensure!(
-            installed_vodka_exe && !paths.contains("larp.exe"),
-            "This release predates paired VODKA builds"
+            paired_runtime && !paths.contains("larp.exe"),
+            "This release predates paired OBSIDIAN builds"
         );
+
         let launcher = launcher_bytes
             .as_deref()
             .context("Rollback requires a launcher")?;
+
         history::verify_pair(tag, &entries[0].1, launcher)?;
     }
+
     Ok(Package {
         entries,
         launcher: launcher_bytes,
-        vodka: installed_vodka_exe,
+        launcher_name,
+        paired_runtime,
     })
 }
-
 include!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../crates/larp-gpu/src/retired_shaders.rs"
@@ -297,7 +324,7 @@ impl<'a> Journal<'a> {
             let path = append_suffix(dest, ".old");
             ensure!(
                 metadata(&path)?.is_none(),
-                "A launcher backup already exists at {}. Close all VODKA windows, wait for the old launcher to exit, then reopen VODKA and retry.",
+                "A launcher backup already exists at {}. Close all OBSIDIAN windows, wait for the old launcher to exit, then reopen OBSIDIAN and retry.",
                 path.display()
             );
             path
@@ -410,46 +437,64 @@ impl<'a> Journal<'a> {
 // would leave the configured runtime unchanged and downgrade only the launcher.
 // Read the saved path without Config::load, which may migrate and rewrite it.
 pub(super) fn rollback_root(base: &Path, current: &Path, selected: &Path) -> Result<PathBuf> {
+    let current_name = current.file_name().and_then(|n| n.to_str());
+
+    let adjacent_name =
+        if current_name.is_some_and(|n| n.eq_ignore_ascii_case("vodka-launcher.exe")) {
+            "vodka.exe"
+        } else {
+            "obsidian.exe"
+        };
+
     let core = if selected.as_os_str().is_empty() {
-        current.with_file_name("vodka.exe")
+        current.with_file_name(adjacent_name)
     } else {
         selected.to_owned()
     };
+
     ensure!(
-        core.file_name()
-            .is_some_and(|n| n.eq_ignore_ascii_case("vodka.exe")),
-        "Select the VODKA executable (vodka.exe)"
+        core.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+            n.eq_ignore_ascii_case("obsidian.exe") || n.eq_ignore_ascii_case("vodka.exe")
+        }),
+        "Select the OBSIDIAN runtime executable (obsidian.exe or legacy vodka.exe)"
     );
+
     crate::config::validate_path("larpExe", &core)?;
+
     let file = base.join("launcher-config.json");
+
     let saved = if file.try_exists()? {
         let bytes = fs::read(&file)?;
-        // Earlier launchers read the raw JSON. A BOM makes them fall back
-        // to first-run paths, potentially selecting the wrong game saves.
+
         ensure!(
             !bytes.starts_with(b"\xef\xbb\xbf"),
-            "Older launchers cannot read this configuration. Change and save a launcher setting, reopen VODKA, then retry the rollback."
+            "Older launchers cannot read this configuration. Change and save a launcher setting, reopen OBSIDIAN, then retry the rollback."
         );
+
         let cfg: Config = serde_json::from_slice(&bytes)
             .with_context(|| format!("Reading {}", file.display()))?;
+
         cfg.paths.larp_exe
     } else {
         PathBuf::new()
     };
-    // With no saved path only the adjacent runner is implied. In particular,
-    // losing a previously verified external selection must cancel the install.
+
     let expected = if saved.as_os_str().is_empty() {
-        current.with_file_name("vodka.exe")
+        current.with_file_name(adjacent_name)
     } else {
         saved
     };
+
     ensure!(
         expected.is_absolute() && expected.canonicalize().ok() == Some(core.canonicalize()?),
-        "The VODKA path changed. Reopen the launcher before rolling back."
+        "The OBSIDIAN path changed. Reopen the launcher before rolling back."
     );
-    Ok(core.parent().context("Missing VODKA directory")?.to_owned())
-}
 
+    Ok(core
+        .parent()
+        .context("Missing OBSIDIAN directory")?
+        .to_owned())
+}
 pub(super) fn apply(
     package: Package,
     root: &Path,
@@ -472,7 +517,7 @@ pub(super) fn apply(
             let dest = root.join(rel);
             staged.push((stage(&dest, bytes)?, dest, bytes));
         }
-        let canonical = root.join("vodka-launcher.exe");
+        let canonical = root.join(package.launcher_name.unwrap_or("obsidian-launcher.exe"));
         let mut launchers = Vec::new();
         let mut target = current;
         if let (Some(current), Some(bytes)) = (current, &package.launcher) {
@@ -500,7 +545,7 @@ pub(super) fn apply(
     if let Err(error) = result {
         return Err(journal.restore(error));
     }
-    Ok((package.launcher, package.vodka))
+    Ok((package.launcher, package.paired_runtime))
 }
 
 #[cfg(test)]
@@ -518,7 +563,7 @@ mod tests {
                 ),
             ],
             launcher: Some(b"new launcher".to_vec()),
-            vodka: true,
+            launcher_name: Some("vodka-launcher.exe"),
         }
     }
 
@@ -548,7 +593,7 @@ mod tests {
         .unwrap();
         fs::write(&file, &before).unwrap();
         let err = rollback_root(base, &current, &chosen).unwrap_err();
-        assert!(err.to_string().contains("reopen VODKA"));
+        assert!(err.to_string().contains("reopen OBSIDIAN"));
         assert_eq!(fs::read(&file).unwrap(), before);
         let before = &before[3..];
         fs::write(&file, before).unwrap();
@@ -594,7 +639,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let current = root.join("portable.exe");
-        let canonical = root.join("vodka-launcher.exe");
+        let canonical = root.join(package.launcher_name.unwrap_or("obsidian-launcher.exe"));
         let core = root.join("vodka.exe");
         let shaders = root.join("shader-replace");
         fs::write(&current, b"portable").unwrap();
@@ -819,7 +864,7 @@ mod tests {
             assert_eq!(old.exists(), blocked);
             if blocked {
                 assert_eq!(fs::read(&old).unwrap(), b"previous");
-                assert!(error.unwrap_err().to_string().contains("reopen VODKA"));
+                assert!(error.unwrap_err().to_string().contains("reopen OBSIDIAN"));
             }
             for name in original {
                 assert_eq!(fs::read(root.join(name)).unwrap(), name.as_bytes());
@@ -869,12 +914,12 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Pass an official release ZIP and its tag via VODKA_TEST_RELEASE_ZIP and VODKA_TEST_RELEASE_TAG"]
+    #[ignore = "Pass an official release ZIP and its tag via OBSIDIAN_TEST_RELEASE_ZIP and OBSIDIAN_TEST_RELEASE_TAG"]
     fn verify_downloaded_history_fixture() {
-        let file = File::open(std::env::var_os("VODKA_TEST_RELEASE_ZIP").unwrap()).unwrap();
-        let tag = std::env::var("VODKA_TEST_RELEASE_TAG").unwrap();
+        let file = File::open(std::env::var_os("OBSIDIAN_TEST_RELEASE_ZIP").unwrap()).unwrap();
+        let tag = std::env::var("OBSIDIAN_TEST_RELEASE_TAG").unwrap();
         let package = unpack(file, Some(&tag)).unwrap();
-        assert!(package.vodka && package.launcher.is_some());
+        assert!(package.paired_runtime && package.launcher.is_some());
         assert!(
             package
                 .entries

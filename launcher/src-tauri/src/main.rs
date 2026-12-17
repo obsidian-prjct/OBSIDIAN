@@ -105,10 +105,12 @@ fn updater_drains_saves_rejects_late_writes_and_reopens_only_on_failure() {
     let io = Mutex::new(false);
     let writer = settings_write(&io).unwrap();
     std::thread::scope(|scope| {
-        let child = scope.spawn(|| freeze_for_update(&io, || -> Result<()> {
-            assert!(settings_write(&io).is_err());
-            anyhow::bail!("simulated update failure")
-        }));
+        let child = scope.spawn(|| {
+            freeze_for_update(&io, || -> Result<()> {
+                assert!(settings_write(&io).is_err());
+                anyhow::bail!("simulated update failure")
+            })
+        });
         assert!(!child.is_finished());
         drop(writer);
         assert!(child.join().unwrap().is_err());
@@ -278,13 +280,12 @@ async fn install_update(
     let state = state.inner().clone();
     async_runtime::spawn_blocking(move || {
         reply((|| {
-            let _operation = state
-                .operations
-                .try_lock()
-                .map_err(|_| anyhow::anyhow!("Another installation or update is already in progress"))?;
+            let _operation = state.operations.try_lock().map_err(|_| {
+                anyhow::anyhow!("Another installation or update is already in progress")
+            })?;
             ensure!(
                 !state.runner.busy(),
-                "Stop VODKA before installing an update"
+                "Stop OBSIDIAN before installing an update"
             );
             freeze_for_update(&state.settings_io, || {
                 updater::install_and_restart(&app, &state.base, &larp_exe, version.as_deref())
@@ -299,8 +300,14 @@ async fn install_update(
 const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("fluxer", "https://fluxer.gg/KWtkSeP9"),
     ("kofi", "https://ko-fi.com/skuza"),
-    ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
-    ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
+    (
+        "larpcity-releases",
+        "https://github.com/larpcity/larp/releases",
+    ),
+    (
+        "nvidia-driver",
+        "https://www.nvidia.com/en-us/geforce/drivers/",
+    ),
 ];
 
 /// The folder `vodka.exe` runs from (its runtimes, the MFG ini), or the
@@ -310,7 +317,12 @@ fn runtime_root(state: &Launcher, config: &Config) -> PathBuf {
 }
 
 #[tauri::command]
-async fn pc_checks(state: State<'_, Launcher>, config: Config, console: String, texture: String) -> Reply<Vec<pcsetup::Check>> {
+async fn pc_checks(
+    state: State<'_, Launcher>,
+    config: Config,
+    console: String,
+    texture: String,
+) -> Reply<Vec<pcsetup::Check>> {
     let root = runtime_root(&state, &config);
     async_runtime::spawn_blocking(move || pcsetup::run_checks(&config, &root, &console, &texture))
         .await
@@ -372,7 +384,9 @@ fn list_mods(config: Config) -> mods::ModList {
 
 // Serialize changes with Play, shader preparation, save imports and updates.
 fn change_mod<T>(state: &Launcher, change: impl FnOnce() -> Result<T>) -> Reply<T> {
-    let _operation = state.operations.try_lock()
+    let _operation = state
+        .operations
+        .try_lock()
         .map_err(|_| "Another launcher operation is in progress".to_owned())?;
     if state.runner.busy() {
         return Err("Stop the current operation before changing mods.".into());
@@ -386,7 +400,12 @@ fn check_mods_dir(config: Config, path: PathBuf) -> Reply<PathBuf> {
 }
 
 #[tauri::command]
-fn toggle_mod(state: State<'_, Launcher>, config: Config, path: PathBuf, enabled: bool) -> Reply<PathBuf> {
+fn toggle_mod(
+    state: State<'_, Launcher>,
+    config: Config,
+    path: PathBuf,
+    enabled: bool,
+) -> Reply<PathBuf> {
     change_mod(&state, || mods::set_enabled(&config, &path, enabled))
 }
 
@@ -396,8 +415,16 @@ fn toggle_vise(state: State<'_, Launcher>, config: Config, enabled: bool) -> Rep
 }
 
 #[tauri::command]
-fn toggle_vise_item(state: State<'_, Launcher>, config: Config, kind: String, name: String, enabled: bool) -> Reply<()> {
-    change_mod(&state, || mods::set_vise_item_enabled(&config, &kind, &name, enabled))
+fn toggle_vise_item(
+    state: State<'_, Launcher>,
+    config: Config,
+    kind: String,
+    name: String,
+    enabled: bool,
+) -> Reply<()> {
+    change_mod(&state, || {
+        mods::set_vise_item_enabled(&config, &kind, &name, enabled)
+    })
 }
 
 #[tauri::command]
@@ -423,14 +450,21 @@ fn open_directory(path: &Path) -> Result<()> {
 #[tauri::command]
 fn open_logs(state: State<'_, Launcher>) -> Reply<()> {
     let logs = state.base.join("logs");
-    reply(fs::create_dir_all(&logs).context("Creating the logs folder").and_then(|_| open_directory(&logs)))
+    reply(
+        fs::create_dir_all(&logs)
+            .context("Creating the logs folder")
+            .and_then(|_| open_directory(&logs)),
+    )
 }
 
 #[tauri::command]
 fn open_cache(path: PathBuf) -> Reply<()> {
     reply((|| {
         validate_path("cacheDir", &path)?;
-        ensure!(path.is_dir(), "The cache folder does not exist yet. Prepare shaders first.");
+        ensure!(
+            path.is_dir(),
+            "The cache folder does not exist yet. Prepare shaders first."
+        );
         open_directory(&path)
     })())
 }
@@ -451,7 +485,7 @@ static BUILD_ID: &str = concat!("VODKA-BUILD-ID:", env!("VODKA_BUILD_ID"), ";");
 
 #[cfg(windows)]
 fn window_error_message(error: &str, runtime_available: bool) -> String {
-    let mut message = format!("VODKA could not open the launcher window.\n\n{error}");
+    let mut message = format!("OBSIDIAN could not open the launcher window.\n\n{error}");
     if !runtime_available {
         message.push_str(
             "\n\nThe launcher uses Microsoft Edge WebView2 to display its interface. \
@@ -470,7 +504,12 @@ fn show_window_error(error: &tauri::Error) {
     let message = window_error_message(&error.to_string(), tauri::webview_version().is_ok());
     // The webview failed to open, so there is no parent window or web UI to show this error.
     unsafe {
-        let _ = MessageBoxW(None, &HSTRING::from(message), w!("VODKA Launcher"), MB_OK | MB_ICONERROR);
+        let _ = MessageBoxW(
+            None,
+            &HSTRING::from(message),
+            w!("OBSIDIAN Launcher"),
+            MB_OK | MB_ICONERROR,
+        );
     }
 }
 

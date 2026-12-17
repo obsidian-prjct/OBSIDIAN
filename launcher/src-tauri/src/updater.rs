@@ -20,40 +20,32 @@ mod history;
 mod install;
 pub use history::previous_releases;
 
-pub const REPO: &str = "skuza-oss/vodka";
+pub const REPO: &str = "obsidian-prjct/OBSIDIAN";
 
-/// Where releases are published. GitHub is asked first; the mirror on
-/// git.gtahub.st (Forgejo, same release JSON shape) is used when GitHub
-/// cannot be reached or its download fails.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     GitHub,
-    Mirror,
 }
 
 impl Source {
     fn name(self) -> &'static str {
         match self {
             Source::GitHub => "GitHub",
-            Source::Mirror => "git.gtahub.st",
         }
     }
 
     fn api(self) -> &'static str {
         match self {
-            Source::GitHub => "https://api.github.com/repos/skuza-oss/vodka/releases",
-            Source::Mirror => "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases",
+            Source::GitHub => "https://api.github.com/repos/obsidian-prjct/OBSIDIAN/releases",
         }
     }
 
     fn page(self) -> String {
-        match self {
-            Source::GitHub => format!("https://github.com/{REPO}/releases"),
-            Source::Mirror => "https://git.gtahub.st/skuza/vodka/releases".to_owned(),
-        }
+        format!("https://github.com/{REPO}/releases")
     }
 }
-pub const ASSET_NAME: &str = "vodka-win64.zip";
+
+pub const ASSET_NAME: &str = "obsidian-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -72,7 +64,7 @@ pub struct UpdateInfo {
     pub asset_url: Option<String>,
     pub asset_size: Option<u64>,
     pub checksums_url: Option<String>,
-    /// Which release host this came from ("GitHub" or "git.gtahub.st").
+    /// Which release host this came from.
     pub source: String,
 }
 
@@ -247,7 +239,6 @@ fn allowed_update_url(url: &str) -> bool {
             | "objects.githubusercontent.com"
             | "release-assets.githubusercontent.com"
             | "uploads.github.com"
-            | "git.gtahub.st"
     )
 }
 
@@ -255,7 +246,7 @@ fn http_client(timeout: Duration) -> Result<Client> {
     Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .timeout(timeout)
-        .user_agent(format!("VODKA-Launcher/{CURRENT_VERSION}"))
+        .user_agent(format!("OBSIDIAN-Launcher/{CURRENT_VERSION}"))
         .build()
         .context("Creating HTTP client for updater")
 }
@@ -285,21 +276,22 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(os)
 }
 
-/// The latest release, from GitHub or, when GitHub fails, from the mirror.
+/// The latest release published in the OBSIDIAN GitHub repository.
 pub fn check() -> Result<UpdateInfo> {
-    match check_source(Source::GitHub) {
-        Ok(info) => Ok(info),
-        Err(github) => check_source(Source::Mirror).map_err(|mirror| {
-            anyhow!("Could not check for updates. GitHub: {github:#}. git.gtahub.st: {mirror:#}")
-        }),
-    }
+    check_source(Source::GitHub)
 }
 
 fn check_source(source: Source) -> Result<UpdateInfo> {
     history::release(source, None)
 }
 
-fn emit_progress(app: &AppHandle, stage: &str, message: impl Into<String>, bytes: u64, total: Option<u64>) {
+fn emit_progress(
+    app: &AppHandle,
+    stage: &str,
+    message: impl Into<String>,
+    bytes: u64,
+    total: Option<u64>,
+) {
     let _ = app.emit(
         "update-progress",
         UpdateProgress {
@@ -320,7 +312,7 @@ fn download_verified_zip(
     let asset_url = info
         .asset_url
         .as_deref()
-        .context("Release is missing vodka-win64.zip")?;
+        .context("Release is missing obsidian-win64.zip")?;
     ensure!(
         allowed_update_url(asset_url),
         "Refusing download from an unknown host"
@@ -351,27 +343,32 @@ fn download_verified_zip(
         "SHA256SUMS.txt download returned HTTP {}",
         sums_resp.status()
     );
-    let sums_text = history::response_text(sums_resp, 64 * 1024).context("Reading SHA256SUMS.txt")?;
-    let expected_hash = parse_checksum(&sums_text, ASSET_NAME)
-        .with_context(|| format!("SHA256SUMS.txt did not contain a SHA-256 entry for {ASSET_NAME}"))?;
+    let sums_text =
+        history::response_text(sums_resp, 64 * 1024).context("Reading SHA256SUMS.txt")?;
+    let expected_hash = parse_checksum(&sums_text, ASSET_NAME).with_context(|| {
+        format!("SHA256SUMS.txt did not contain a SHA-256 entry for {ASSET_NAME}")
+    })?;
 
     emit_progress(
         app,
         "downloading",
-        format!("Downloading VODKA v{}…", info.latest_version),
+        format!("Downloading OBSIDIAN v{}…", info.latest_version),
         0,
         info.asset_size,
     );
     let mut response = client
         .get(asset_url)
         .send()
-        .context("Downloading vodka-win64.zip")?;
+        .context("Downloading obsidian-win64.zip")?;
     ensure!(
         response.status().is_success(),
         "Update download returned HTTP {}",
         response.status()
     );
-    ensure!(allowed_update_url(response.url().as_str()), "Unexpected download host");
+    ensure!(
+        allowed_update_url(response.url().as_str()),
+        "Unexpected download host"
+    );
     let total = response.content_length().or(info.asset_size);
     if let Some(len) = total {
         ensure!(len <= MAX_RELEASE_ZIP, "Update archive exceeds size limit");
@@ -403,7 +400,7 @@ fn download_verified_zip(
             emit_progress(
                 app,
                 "downloading",
-                format!("Downloading VODKA v{}…", info.latest_version),
+                format!("Downloading OBSIDIAN v{}…", info.latest_version),
                 downloaded,
                 total,
             );
@@ -411,7 +408,10 @@ fn download_verified_zip(
         }
     }
     if let Some(expected) = info.asset_size {
-        ensure!(downloaded == expected, "Release size differs from the published metadata");
+        ensure!(
+            downloaded == expected,
+            "Release size differs from the published metadata"
+        );
     }
     temp.flush().context("Flushing update archive")?;
     temp.as_file_mut().seek(SeekFrom::Start(0))?;
@@ -432,7 +432,7 @@ fn download_verified_zip(
     Ok(temp)
 }
 
-/// Relative path allowed to be extracted from a VODKA release archive.
+/// Relative path allowed to be extracted from a OBSIDIAN release archive.
 /// Never touches `data/`, `cache/`, runtime DLL folders, `launcher-config.json`, or game files.
 fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     let normalized = raw.replace('\\', "/");
@@ -453,20 +453,39 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     let second = iter.next();
     match (first, second) {
         (
-            "vodka.exe" | "larp.exe" | "vodka-launcher.exe" | "LICENSE" | "README.md"
+            "obsidian.exe"
+            | "vodka.exe"
+            | "larp.exe"
+            | "obsidian-launcher.exe"
+            | "vodka-launcher.exe"
+            | "LICENSE"
+            | "README.md"
             | "CHANGELOG.md",
             None,
         ) => Some(clean),
         ("linux", Some(file))
             if iter.next().is_none()
-                && matches!(file.as_os_str().to_str()?, "setup.sh" | "run.sh" | "common.sh" | "README.md") =>
+                && matches!(
+                    file.as_os_str().to_str()?,
+                    "setup.sh" | "run.sh" | "common.sh" | "README.md"
+                ) =>
         {
             Some(clean)
         }
-        ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
-        ("licenses", Some(file)) if iter.next().is_none() && matches!(
-            file.as_os_str().to_str()?, "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt" | "VI-Ultrawide-CREDITS.txt"
-        ) => Some(clean),
+        ("scripts", Some(file))
+            if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() =>
+        {
+            Some(clean)
+        }
+        ("licenses", Some(file))
+            if iter.next().is_none()
+                && matches!(
+                    file.as_os_str().to_str()?,
+                    "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt" | "VI-Ultrawide-CREDITS.txt"
+                ) =>
+        {
+            Some(clean)
+        }
         ("shader-replace", Some(file)) => {
             let name = file.as_os_str().to_str()?;
             if name == "nvidia-od" {
@@ -508,8 +527,11 @@ impl CloseGate {
     }
 
     fn begin_install(&self) -> Result<std::sync::MutexGuard<'_, bool>> {
-        let closing = self.0.try_lock().map_err(|_| anyhow!("Another update is in progress"))?;
-        ensure!(!*closing, "VODKA is closing");
+        let closing = self
+            .0
+            .try_lock()
+            .map_err(|_| anyhow!("Another update is in progress"))?;
+        ensure!(!*closing, "OBSIDIAN is closing");
         Ok(closing)
     }
 }
@@ -521,13 +543,18 @@ pub fn begin_close() -> bool {
 }
 
 /// Resolve the selected tag again. Only the official release hosts determine what to install.
-pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, version: Option<&str>) -> Result<UpdateInfo> {
-    let mut info = match version {
+pub fn install_and_restart(
+    app: &AppHandle,
+    base: &Path,
+    core_exe: &Path,
+    version: Option<&str>,
+) -> Result<UpdateInfo> {
+    let info = match version {
         Some(tag) => history::rollback(tag)?,
         None => check()?,
     };
     if version.is_none() && !info.update_available {
-        bail!("VODKA v{} is already up to date", info.current_version);
+        bail!("OBSIDIAN v{} is already up to date", info.current_version);
     }
 
     let current_exe = std::env::current_exe().context("Locating current launcher executable")?;
@@ -538,46 +565,29 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
             .parent()
             .map(Path::to_owned)
             .or_else(|| current_exe.parent().map(Path::to_owned))
-            .context("Could not determine VODKA install directory")?
+            .context("Could not determine OBSIDIAN install directory")?
     } else {
         current_exe
             .parent()
             .map(Path::to_owned)
-            .context("Could not determine VODKA install directory")?
+            .context("Could not determine OBSIDIAN install directory")?
     };
 
     let client = http_client(Duration::from_secs(300))?;
     let download = |info: &UpdateInfo| -> Result<install::Package> {
         let temp = download_verified_zip(app, &client, info, &install_dir)?;
-        let archive = temp.reopen().context("Reopening downloaded update archive")?;
+        let archive = temp
+            .reopen()
+            .context("Reopening downloaded update archive")?;
         install::unpack(archive, version)
     };
-    let package = match download(&info) {
-        Ok(package) => package,
-        // GitHub answered the check but the download failed: take the same
-        // version from the mirror, verified against the mirror's checksums.
-        Err(github) if info.source == Source::GitHub.name() => {
-            let mirror = history::release(Source::Mirror, Some(&format!("v{}", info.latest_version))).map_err(|e| {
-                anyhow!("Download from GitHub failed ({github:#}); the mirror could not be reached either ({e:#})")
-            })?;
-            ensure!(
-                mirror.latest_version == info.latest_version,
-                "Download from GitHub failed ({github:#}); the mirror does not have v{} yet",
-                info.latest_version
-            );
-            let package = download(&mirror)
-                .with_context(|| format!("GitHub download failed ({github:#}), then mirror download failed"))?;
-            info = mirror;
-            package
-        }
-        Err(error) => return Err(error),
-    };
+    let package = download(&info)?;
 
     let transaction = CLOSE_GATE.begin_install()?;
     emit_progress(
         app,
         "installing",
-        format!("Installing VODKA v{}…", info.latest_version),
+        format!("Installing OBSIDIAN v{}…", info.latest_version),
         0,
         None,
     );
@@ -585,22 +595,30 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         // The configured folder might have changed during a long download.
         install::rollback_root(base, &current_exe, core_exe)?;
     }
-    let (_, installed_vodka_exe) = install::apply(package, &install_dir, Some(&current_exe), |target| {
-        emit_progress(
-            app,
-            "restarting",
-            format!("Installed v{} - restarting VODKA...", info.latest_version),
-            0,
-            None,
-        );
-        // A portable launcher may live outside the selected runner folder.
-        // Restart the same launcher so its config and saves stay selected.
-        let target = if version.is_some() { current_exe.as_path() } else { target };
-        process::command(target)
-            .spawn()
-            .with_context(|| format!("Relaunching {}", target.display()))?;
-        Ok(())
-    })?;
+    let (_, installed_vodka_exe) =
+        install::apply(package, &install_dir, Some(&current_exe), |target| {
+            emit_progress(
+                app,
+                "restarting",
+                format!(
+                    "Installed v{} - restarting OBSIDIAN...",
+                    info.latest_version
+                ),
+                0,
+                None,
+            );
+            // A portable launcher may live outside the selected runner folder.
+            // Restart the same launcher so its config and saves stay selected.
+            let target = if version.is_some() {
+                current_exe.as_path()
+            } else {
+                target
+            };
+            process::command(target)
+                .spawn()
+                .with_context(|| format!("Relaunching {}", target.display()))?;
+            Ok(())
+        })?;
     // Only a successful forward update may migrate a legacy runner.
     if version.is_none() && installed_vodka_exe {
         if let Ok(mut cfg) = Config::load(base)
@@ -657,7 +675,12 @@ mod tests {
         for name in ["setup.sh", "run.sh", "common.sh", "README.md"] {
             assert!(super::allowed_release_entry(&format!("linux/{name}")).is_some());
         }
-        for path in ["linux/build.sh", "linux/local.env", "linux/run.sh/extra", "linux/../run.sh"] {
+        for path in [
+            "linux/build.sh",
+            "linux/local.env",
+            "linux/run.sh/extra",
+            "linux/../run.sh",
+        ] {
             assert!(super::allowed_release_entry(path).is_none());
         }
     }
@@ -752,11 +775,14 @@ mod tests {
     #[test]
     fn parses_sha256sums_lines() {
         let hash = "6d8e088e9e26c112fccf49f4655b974637f537947412da59fe8942ec71a720ae";
-        let text = format!("# release sums\n{hash}  vodka-win64.zip\n");
+        let text = format!("# release sums\n{hash}  obsidian-win64.zip\n");
         assert_eq!(parse_checksum(&text, ASSET_NAME).as_deref(), Some(hash));
-        let star = format!("{} *dist/vodka-win64.zip\n", hash.to_uppercase());
+        let star = format!("{} *dist/obsidian-win64.zip\n", hash.to_uppercase());
         assert_eq!(parse_checksum(&star, ASSET_NAME).as_deref(), Some(hash));
-        assert_eq!(parse_checksum("badhash  vodka-win64.zip", ASSET_NAME), None);
+        assert_eq!(
+            parse_checksum("badhash  obsidian-win64.zip", ASSET_NAME),
+            None
+        );
     }
 
     #[test]
@@ -822,7 +848,9 @@ mod tests {
     fn legacy_core_archive_still_installs() {
         let dir = tempfile::tempdir().unwrap();
         let mut writer = zip::ZipWriter::new(tempfile::tempfile().unwrap());
-        writer.start_file("larp.exe", SimpleFileOptions::default()).unwrap();
+        writer
+            .start_file("larp.exe", SimpleFileOptions::default())
+            .unwrap();
         writer.write_all(b"legacy").unwrap();
         let (launcher, migrated) = apply_archive(writer.finish().unwrap(), dir.path()).unwrap();
         assert!(launcher.is_none() && !migrated);
@@ -834,8 +862,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let shaders = dir.path().join("shader-replace");
         fs::create_dir(&shaders).unwrap();
-        let retired = ["adc5c689b0552cc2.mesh.dxil", "adc5c689b0552cc2.mesh.views", "adc5c689b0552cc2.mesh.interface"];
-        let custom = ["notes.txt", "custom.dxil", "0123456789abcdef.pixel.dxil.bak", "not-a-valid-hash.pixel.dxil"];
+        let retired = [
+            "adc5c689b0552cc2.mesh.dxil",
+            "adc5c689b0552cc2.mesh.views",
+            "adc5c689b0552cc2.mesh.interface",
+        ];
+        let custom = [
+            "notes.txt",
+            "custom.dxil",
+            "0123456789abcdef.pixel.dxil.bak",
+            "not-a-valid-hash.pixel.dxil",
+        ];
         for name in retired.into_iter().chain(custom) {
             fs::write(shaders.join(name), b"old").unwrap();
         }
@@ -850,7 +887,7 @@ mod tests {
             let mut zw = zip::ZipWriter::new(f);
             let opts = SimpleFileOptions::default();
             zw.start_file("vodka.exe", opts).unwrap();
-            zw.write_all(b"NEW-VODKA-CORE").unwrap();
+            zw.write_all(b"NEW-OBSIDIAN-CORE").unwrap();
             zw.start_file("vodka-launcher.exe", opts).unwrap();
             zw.write_all(b"NEW-LAUNCHER").unwrap();
             zw.start_file("shader-replace/0123456789abcdef.pixel.dxil", opts)
@@ -868,9 +905,16 @@ mod tests {
             apply_archive(File::open(&zip_path).unwrap(), dir.path()).unwrap();
         assert!(installed_vodka);
         assert_eq!(launcher.as_deref(), Some(b"NEW-LAUNCHER".as_slice()));
-        assert_eq!(fs::read(dir.path().join("vodka.exe")).unwrap(), b"NEW-VODKA-CORE");
         assert_eq!(
-            fs::read(dir.path().join("shader-replace/0123456789abcdef.pixel.dxil")).unwrap(),
+            fs::read(dir.path().join("vodka.exe")).unwrap(),
+            b"NEW-OBSIDIAN-CORE"
+        );
+        assert_eq!(
+            fs::read(
+                dir.path()
+                    .join("shader-replace/0123456789abcdef.pixel.dxil")
+            )
+            .unwrap(),
             b"SHADER"
         );
         // User data untouched!
@@ -887,27 +931,43 @@ mod tests {
     #[test]
     fn allowed_github_hosts_rejects_untrusted_urls() {
         assert!(allowed_update_url(
-            "https://github.com/skuza-oss/vodka/releases/download/v0.2.0/vodka-win64.zip"
+            "https://github.com/obsidian-prjct/OBSIDIAN/releases/download/v0.2.0/obsidian-win64.zip"
         ));
         assert!(allowed_update_url(
-            "https://objects.githubusercontent.com/abc/vodka-win64.zip"
+            "https://objects.githubusercontent.com/abc/obsidian-win64.zip"
         ));
-        assert!(!allowed_update_url("http://github.com/skuza-oss/vodka"));
         assert!(allowed_update_url(
-            "https://git.gtahub.st/attachments/0b5a598c-ceb8-453a-b96b-795148bcf850"
+            "https://release-assets.githubusercontent.com/abc/obsidian-win64.zip"
         ));
-        assert!(!allowed_update_url("https://git.gtahub.st.evil.example/x.zip"));
-        assert!(!allowed_update_url("https://evil.example.com/vodka-win64.zip"));
+
+        assert!(!allowed_update_url(
+            "http://github.com/obsidian-prjct/OBSIDIAN"
+        ));
+        assert!(!allowed_update_url(
+            "https://untrusted.example.com/obsidian-win64.zip"
+        ));
+        assert!(!allowed_update_url(
+            "https://github.com.evil.example/obsidian-win64.zip"
+        ));
     }
 
-    /// Network: `cargo test -- --ignored mirror_release_is_usable`.
+    /// Network: `cargo test -- --ignored official_obsidian_release_is_usable`.
     #[test]
-    #[ignore]
-    fn mirror_release_is_usable() {
-        let info = check_source(Source::Mirror).expect("mirror answers");
-        assert_eq!(info.source, "git.gtahub.st");
+    #[ignore = "Live read-only request to the OBSIDIAN GitHub releases API"]
+    fn official_obsidian_release_is_usable() {
+        let info = check_source(Source::GitHub).expect("OBSIDIAN GitHub releases API answers");
+
+        assert_eq!(info.source, "GitHub");
         assert!(info.asset_url.as_deref().is_some_and(allowed_update_url));
-        assert!(info.checksums_url.as_deref().is_some_and(allowed_update_url));
-        println!("mirror latest v{} {:?}", info.latest_version, info.asset_url);
+        assert!(
+            info.checksums_url
+                .as_deref()
+                .is_some_and(allowed_update_url)
+        );
+
+        println!(
+            "OBSIDIAN latest v{} {:?}",
+            info.latest_version, info.asset_url
+        );
     }
 }

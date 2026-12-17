@@ -1,5 +1,5 @@
 /* ============================================================================
- * VODKA launcher shell: Downhill Revived's layout on VODKA's ember palette.
+ * OBSIDIAN launcher shell: Downhill Revived's layout on the Graphite palette.
  *
  * Loaded after style.css and layered over it. Every colour below comes from
  * the 14 theme tokens (theme.css / Palette Studio), so all presets, light ones
@@ -1771,3 +1771,116 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .version-picker p { color: var(--fg-subtle); line-height: 1.5; margin: 12px 0; }
 .version-picker .select-wrap { width: 100%; }
 .version-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; justify-content: flex-end; }
+
+
+/* OBSIDIAN UI refinement — graphite workspace.
+   Presentation-only overrides; existing DOM hooks and interaction model stay intact. */
+:root {
+  --rail-width: 224px;
+  --titlebar-height: 34px;
+  --footer-height: 68px;
+  --r: 10px;
+  --r-in: 8px;
+  --page: #0e131a;
+  --frame: #090c10;
+  --raise: #19212b;
+  --raise-hi: #222e3b;
+  --well: #0b1016;
+  --line: color-mix(in srgb, #9db2ca 13%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.app-frame {
+  background: radial-gradient(ellipse at 78% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 42%), var(--frame);
+}
+.titlebar { background: #090c10; border-bottom: 1px solid #202a36; }
+.rail { padding: 18px 13px 14px; background: #0b1016; border-inline-end: 1px solid #202a36; }
+.wordmark { padding: 8px 10px 30px; gap: 8px; }
+.wordmark-name { font-size: 29px; letter-spacing: -.045em; line-height: 1; }
+.wordmark-by {
+  padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  border-radius: 5px; background: color-mix(in srgb, var(--accent) 13%, #0b1016);
+  color: #c7d7e9; font-size: 9.5px; letter-spacing: .16em;
+}
+.rail-nav { gap: 5px; }
+.nav-item {
+  min-height: 44px; border: 1px solid transparent; border-radius: 9px; color: #9aa9ba;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.nav-item:hover:not(:disabled) { background: #151e29; border-color: #273545; color: #edf3fa; }
+.nav-item[aria-selected="true"] {
+  background: linear-gradient(100deg, #1b2938, #151e29); border-color: #304255; color: #f2f6fb;
+}
+.nav-item[aria-selected="true"] > svg { color: #b4c9e0; }
+.rail-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid #202a36; }
+.rail-update-btn { min-height: 48px; border: 1px solid #273545; border-radius: 9px; background: #141c26; }
+.rail-update-btn:hover:not(:disabled) { border-color: #40566e; background: #1a2633; }
+.workspace { background: #0e131a; border-start-start-radius: 0; }
+.canvas {
+  background: radial-gradient(ellipse at 75% 0%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 46%), #0e131a;
+}
+.canvas-inner { max-width: 1120px; padding: 34px clamp(26px, 4vw, 54px) 30px; }
+.page-head { margin-bottom: 24px; }
+.page-title { font-size: clamp(28px, 3vw, 34px); letter-spacing: -.035em; line-height: 1.12; }
+.page-meta { margin-top: 8px; max-width: 76ch; color: #9aa9ba; font-size: 14px; }
+.notice, .update-banner { border-radius: 10px; border-color: #344253; background: #151e28; }
+.card, .panel, .setting-group { border-radius: 12px; }
+.actionbar { background: #0a0e13; border-top: 1px solid #202a36; padding-inline: 24px; }
+.btn { border-radius: 9px; transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.btn.primary:hover:not(:disabled) { box-shadow: 0 5px 20px color-mix(in srgb, var(--accent) 22%, transparent); }
+.btn-launch { min-width: 164px; height: 46px; border-radius: 10px; }
+.input, .select-native { border: 1px solid #293646; border-radius: 9px; background: #0b1118; }
+.input:focus, .select-native:focus { border-color: #718ca9; }
+@media (max-width: 900px) {
+  :root { --rail-width: 196px; }
+  .canvas-inner { padding-inline: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important; animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+  }
+}
+
+
+/* OBSIDIAN user-supplied logo treatment. The soft radial light is CSS-only;
+   the PNG itself stays untouched and sharp. Text remains the missing-logo fallback. */
+.wordmark {
+  position: relative;
+  isolation: isolate;
+  align-items: flex-start;
+}
+
+.wordmark::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -34px;
+  left: 50%;
+  width: 220px;
+  height: 150px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: radial-gradient(ellipse at center,
+    rgb(255 255 255 / 13%) 0%,
+    rgb(255 255 255 / 7%) 28%,
+    rgb(255 255 255 / 2.5%) 52%,
+    transparent 74%);
+  filter: blur(7px);
+}
+
+.wordmark-logo {
+  display: none;
+  width: min(100%, 164px);
+  max-height: 78px;
+  object-fit: contain;
+  object-position: left center;
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 9%));
+}
+
+.wordmark.has-logo .wordmark-logo {
+  display: block;
+}
+
+.wordmark.has-logo .wordmark-name {
+  display: none;
+}

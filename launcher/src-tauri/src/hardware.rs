@@ -50,8 +50,11 @@ pub fn detect() -> Hardware {
                             .ok()
                     })
                     .filter_map(|adapter| adapter.GetDesc1().ok())
-                    .find(|desc| desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 == 0
-                        && (desc.DedicatedVideoMemory > 0 || matches!(desc.VendorId, 0x10de | 0x1002 | 0x8086)))
+                    .find(|desc| {
+                        desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 == 0
+                            && (desc.DedicatedVideoMemory > 0
+                                || matches!(desc.VendorId, 0x10de | 0x1002 | 0x8086))
+                    })
             })
     };
     let os = if unsafe { RtlGetVersion(&mut version) }.is_ok() {
