@@ -415,6 +415,10 @@ fn line(groups: Option<[[u64; 4]; 2]>, passed: bool, as_info: bool) {
     let mb = |b: u64| b >> 20;
     let a = now();
     let kept = crate::mips::kept_bytes();
+    let slabs = crate::ownedslab::stats();
+    let slab_line = |(live, kept, reserved): (u64, u64, u64)| {
+        format!("live {} MB, heap {} MB, reserved {} MB", mb(live), mb(kept), mb(reserved))
+    };
     let list = |place: Place| {
         a.largest(place)
             .iter()
@@ -479,7 +483,8 @@ fn line(groups: Option<[[u64; 4]; 2]>, passed: bool, as_info: bool) {
             0 => String::new(),
             n => format!("; {n} objects not counted (they took no private data)"),
         },
-        crate::cardmem::line(&a, kept)
+        crate::cardmem::line(&a, kept),
+        format!("; copy slabs GPU [{}], shared [{}]", slab_line(slabs[0]), slab_line(slabs[1]))
     );
     if as_info {
         tracing::info!("{msg}");
