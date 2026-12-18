@@ -220,9 +220,9 @@ impl Look {
         Look { scale: scale as f32, margin: MARGIN, row: ROW_H, border: true }
     }
 
-    /// The corner and top banner panels: closer set, with a crisp launcher card border.
+    /// The corner HUD: compact, with enough breathing room for the new UI font.
     fn corner(scale: f32) -> Look {
-        Look { scale, margin: 12, row: 22, border: true }
+        Look { scale, margin: 16, row: 24, border: true }
     }
 
     /// A length before scaling, in the picture's pixels.
@@ -232,9 +232,8 @@ impl Look {
 }
 
 /// Theme palette for all in-game overlays (F9 performance HUD, F10 settings
-/// menu, and pipeline compilation banner). Mirrors the VODKA launcher's CSS
-/// design tokens (`launcher/src/theme.css`), defaulting to **Ember** (dark
-/// volcanic charcoal & orange) and overridable via `LARP_OVERLAY_THEME`.
+/// menu, and pipeline compilation banner). Uses OBSIDIAN's violet design
+/// tokens by default and remains overridable via `LARP_OVERLAY_THEME`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct OverlayPalette {
     bg: [u8; 3],
@@ -285,19 +284,19 @@ impl OverlayPalette {
     };
 
     const OBSIDIAN: Self = Self {
-        bg: [0x0c, 0x0c, 0x0c],
-        bg_elevated: [0x12, 0x12, 0x12],
-        surface: [0x18, 0x18, 0x18],
-        surface_hover: [0x22, 0x22, 0x22],
-        border: [0x26, 0x26, 0x26],
-        border_strong: [0x3e, 0x3e, 0x3e],
-        fg: [0xf2, 0xf2, 0xf2],
-        fg_muted: [0xa3, 0xa3, 0xa3],
-        fg_subtle: [0x6e, 0x6e, 0x6e],
-        accent: [0xf5, 0xf5, 0xf5],
-        ok: [0x7f, 0xa6, 0x8a],
-        warn: [0xbf, 0xa0, 0x6c],
-        danger: [0xbf, 0x75, 0x75],
+        bg: [0x0b, 0x09, 0x12],
+        bg_elevated: [0x17, 0x11, 0x24],
+        surface: [0x25, 0x1a, 0x38],
+        surface_hover: [0x30, 0x22, 0x48],
+        border: [0x43, 0x32, 0x5c],
+        border_strong: [0x6f, 0x50, 0xa0],
+        fg: [0xf4, 0xee, 0xff],
+        fg_muted: [0xb9, 0xa8, 0xd4],
+        fg_subtle: [0x8a, 0x77, 0x9f],
+        accent: [0x89, 0x57, 0xe5],
+        ok: [0x9d, 0xd9, 0xb5],
+        warn: [0xe3, 0xc2, 0x86],
+        danger: [0xe0, 0x8c, 0xa0],
     };
 
     const PAPER: Self = Self {
@@ -377,7 +376,7 @@ impl OverlayPalette {
     }
 
     fn parse(spec: &str) -> Self {
-        let mut p = Self::EMBER;
+        let mut p = Self::OBSIDIAN;
         for part in spec.split(';').map(str::trim).filter(|s| !s.is_empty()) {
             if let Some((key, val)) = part.split_once('=') {
                 if key.eq_ignore_ascii_case("preset") {
@@ -426,7 +425,7 @@ fn palette() -> &'static OverlayPalette {
             .ok()
             .filter(|s| !s.trim().is_empty())
             .map(|s| OverlayPalette::parse(&s))
-            .unwrap_or(OverlayPalette::EMBER)
+            .unwrap_or(OverlayPalette::OBSIDIAN)
     })
 }
 
@@ -651,6 +650,17 @@ fn raster(panel: &Panel, look: Look) -> Picture {
         let stripe = px(2).max(1);
         fill(one, one, width.saturating_sub(one), (one + stripe).min(height), p.accent);
     }
+    let native_text: Vec<_> = texts.iter().map(|(column, top, big, text, colour)| {
+        font::Text {
+            x: px(look.margin + *column * CELL_W + *big),
+            y: px(*top),
+            height: px(GLYPH_H * *big),
+            text,
+            colour: *colour,
+            bold: *big > 1,
+        }
+    }).collect();
+    if !font::draw_text(&mut pixels, width, height, &native_text) {
     for (column, top, big, text, colour) in texts {
         for (i, c) in text.chars().enumerate() {
             let column = column + i as u32 * big;
@@ -693,6 +703,7 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 }
             }
         }
+    }
     }
     Picture {
         width,
@@ -1151,7 +1162,7 @@ mod theme_tests {
         assert_eq!(OverlayPalette::parse("ember"), OverlayPalette::EMBER);
         assert_eq!(OverlayPalette::parse("paper"), OverlayPalette::PAPER);
         assert_eq!(OverlayPalette::parse("ink"), OverlayPalette::INK);
-        assert_eq!(OverlayPalette::parse("unknown"), OverlayPalette::EMBER);
+        assert_eq!(OverlayPalette::parse("unknown"), OverlayPalette::OBSIDIAN);
 
         let custom = OverlayPalette::parse("obsidian;accent=#ff5500;bg=#101010;ok=#00ff88");
         assert_eq!(custom.bg, [0x10, 0x10, 0x10]);
