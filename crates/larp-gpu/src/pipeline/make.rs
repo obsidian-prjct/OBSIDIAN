@@ -1738,7 +1738,7 @@ struct Queue {
     requested: VecDeque<Arc<Pending>>,
     /// Shaders whose first pipeline is still being made, and by which
     /// worker, until that worker pops again ([`Queue::done`]).
-    /// Shader-stage keys currently being compiled, for constant-time lookahead.
+    /// Shader-stage keys currently being compiled, for logarithmic-time lookahead.
     compiling: Vec<(usize, usize)>,
     /// Stage keys owned by each worker, so completion can release them.
     compiling_by_worker: Vec<(usize, Vec<usize>)>,
@@ -2881,7 +2881,12 @@ mod tests {
 
         queue.push(&quad, QUEUED);
         assert!(Arc::ptr_eq(&queue.pop(1).unwrap(), &quad));
-        assert!(queue.compiling.binary_search_by_key(&(Arc::as_ptr(&pixel) as usize | 1), |(key, _)| *key).is_ok());
+        assert!(
+            queue
+                .compiling
+                .binary_search_by_key(&(Arc::as_ptr(&pixel) as usize | 1), |(key, _)| *key)
+                .is_ok()
+        );
         assert_eq!(queue.compiling.len(), 1);
         let again = Arc::new(Pending::quad_of(&base));
         queue.push(&again, REQUESTED);
