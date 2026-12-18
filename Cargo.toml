@@ -73,9 +73,6 @@ opt-level = 2
 debug = "line-tables-only"
 # Whole-program Fat LTO across crates (`larp-hle` <-> `larp-gpu` hot path).
 lto = "fat"
-# Match upstream's single-unit release codegen for a stronger whole-program
-# optimization opportunity. This can increase build time and must be benchmarked.
-codegen-units = 1
 
 # The development build: release code generation plus the `diagnostics` feature
 # (`cargo build --profile diag -p larp --features diagnostics`),
