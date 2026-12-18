@@ -3826,6 +3826,9 @@ function selectTab(next: Tab, focus = false): void {
 
 async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<void> {
   switch (name) {
+    case 'toggle-sidebar':
+      toggleSidebar()
+      break
     case 'mods-refresh':
       await refreshMods()
       break
@@ -4815,6 +4818,40 @@ function startPlayBackdrop(): void {
   playBackdropTimer = window.setTimeout(advance, 12000)
 }
 
+const SIDEBAR_COLLAPSED_KEY = 'obsidian.sidebarCollapsed'
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+let sidebarCollapsed = readSidebarCollapsed()
+
+function applySidebarState(): void {
+  const frame = el('app-frame')
+  const toggle = el<HTMLButtonElement>('sidebar-toggle')
+  if (!frame || !toggle) return
+
+  frame.classList.toggle('sidebar-collapsed', sidebarCollapsed)
+  const label = sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
+  toggle.setAttribute('aria-expanded', String(!sidebarCollapsed))
+  toggle.setAttribute('aria-label', label)
+  toggle.title = label
+}
+
+function toggleSidebar(): void {
+  sidebarCollapsed = !sidebarCollapsed
+  try {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed))
+  } catch {
+    // Keep the current layout for this session if storage is unavailable.
+  }
+  applySidebarState()
+}
+
 function mountShell(): void {
   app.innerHTML = `
     <div class="app-frame" id="app-frame">
@@ -4833,10 +4870,18 @@ function mountShell(): void {
 
       <div class="shell">
         <aside class="rail" aria-label="${tx('Launcher navigation')}">
-          <div class="wordmark" id="brand-wordmark" data-tauri-drag-region aria-label="OBSIDIAN BY NOBODY">
+          <div class="rail-head">
+            <div class="wordmark" id="brand-wordmark" data-tauri-drag-region aria-label="OBSIDIAN BY NOBODY">
             <img class="wordmark-logo" id="brand-logo" src="/branding/obsidian-logo.png" alt="OBSIDIAN logo" draggable="false">
             <span class="wordmark-name" data-tauri-drag-region>OBSIDIAN</span>
             <span class="wordmark-by" data-tauri-drag-region>BY NOBODY</span>
+            </div>
+            <button type="button" class="sidebar-toggle" id="sidebar-toggle" data-action="toggle-sidebar"
+              aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M14.5 5.5 8 12l6.5 6.5M4.5 4.5v15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
           </div>
           <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
             ${TABS.map(
@@ -4916,6 +4961,7 @@ function mountShell(): void {
     brandLogo.addEventListener('load', useLogo, { once: true })
     if (brandLogo.complete && brandLogo.naturalWidth > 0) useLogo()
   }
+  applySidebarState()
   startPlayBackdrop()
 }
 
