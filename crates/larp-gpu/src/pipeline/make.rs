@@ -1764,11 +1764,14 @@ impl Queue {
     fn done(&mut self, worker: usize) {
         if let Some(keys) = self.compiling_by_worker.remove(&worker) {
             for key in keys {
-                if let Some(count) = self.compiling.get_mut(&key) {
+                let remove = if let Some(count) = self.compiling.get_mut(&key) {
                     *count -= 1;
-                    if *count == 0 {
-                        self.compiling.remove(&key);
-                    }
+                    *count == 0
+                } else {
+                    false
+                };
+                if remove {
+                    self.compiling.remove(&key);
                 }
             }
         }
