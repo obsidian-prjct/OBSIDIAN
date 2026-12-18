@@ -1739,7 +1739,7 @@ struct Queue {
     /// Shaders whose first pipeline is still being made, and by which
     /// worker, until that worker pops again ([`Queue::done`]).
     /// Shader-stage keys currently being compiled, for constant-time lookahead.
-    compiling: HashSet<usize>,
+    compiling: HashMap<usize, usize>,
     /// Stage keys owned by each worker, so completion can release them.
     compiling_by_worker: HashMap<usize, Vec<usize>>,
     bulk_limit: BulkLimit,
@@ -1754,7 +1754,7 @@ impl Queue {
             preload_other: VecDeque::new(),
             queued: VecDeque::new(),
             requested: VecDeque::new(),
-            compiling: HashSet::new(),
+            compiling: HashMap::new(),
             compiling_by_worker: HashMap::new(),
             bulk_limit: BulkLimit::Full,
         }
@@ -1764,7 +1764,12 @@ impl Queue {
     fn done(&mut self, worker: usize) {
         if let Some(keys) = self.compiling_by_worker.remove(&worker) {
             for key in keys {
-                self.compiling.remove(&key);
+                if let Some(count) = self.compiling.get_mut(&key) {
+                    *count -= 1;
+                    if *count == 0 {
+                        self.compiling.remove(&key);
+                    }
+                }
             }
         }
     }
@@ -1831,7 +1836,7 @@ impl Queue {
             let seen = started.load(Ordering::Relaxed);
             if seen & mask == 0 {
                 started.store(seen | mask, Ordering::Relaxed);
-                self.compiling.insert(key);
+                *self.compiling.entry(key).or_default() += 1;
                 self.compiling_by_worker.entry(worker).or_default().push(key);
             }
         }
@@ -1872,7 +1877,7 @@ impl Queue {
     /// of the front; else the front one (larpcity/larp#4434: -14% cold CPU).
     fn pop_from_graphics(
         lane: &mut VecDeque<Arc<Pending>>,
-        compiling: &HashSet<usize>,
+        compiling: &HashMap<usize, usize>,
     ) -> Option<Arc<Pending>> {
         while lane.front().is_some_and(|p| p.queue_state.load(Ordering::Relaxed) != QUEUED) {
             lane.pop_front();
@@ -1884,7 +1889,7 @@ impl Queue {
                 .take(GRAPHICS_SCAN)
                 .position(|p| {
                     p.queue_state.load(Ordering::Relaxed) == QUEUED
-                        && !p.stage_keys().any(|(key, _)| compiling.contains(&key))
+                        && !p.stage_keys().any(|(key, _)| compiling.contains_key(&key))
                 })
                 .unwrap_or(0)
         };
@@ -2866,7 +2871,7 @@ mod tests {
 
         queue.push(&quad, QUEUED);
         assert!(Arc::ptr_eq(&queue.pop(1).unwrap(), &quad));
-        assert!(queue.compiling.contains(&(Arc::as_ptr(&pixel) as usize | 1)));
+        assert!(queue.compiling.contains_key(&(Arc::as_ptr(&pixel) as usize | 1)));
         assert_eq!(queue.compiling.len(), 1);
         let again = Arc::new(Pending::quad_of(&base));
         queue.push(&again, REQUESTED);
