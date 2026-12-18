@@ -65,16 +65,39 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
       ${group('script', vise.scriptsDir, vise.scripts)}
       ${vise.scripts.length ? `<p class="setting-desc">${esc(t('Scripts require vise-luau.asi.'))} ${vise.watch ? '' : esc(t('Live reload is off.'))}</p>` : ''}
     </section>` : ''
-  return `<div class="mods-page">
-    <div class="mod-head"><p class="setting-desc">${esc(t('Only add mods you trust. Copy .dll or .asi files directly into the mods folder.'))}</p>${refresh}</div>
+  const nativeCount = list.mods.length
+  const pluginCount = list.vise?.plugins.length ?? 0
+  const scriptCount = list.vise?.scripts.length ?? 0
+  const activeCount = list.mods.filter(file => file.enabled).length +
+    (list.vise?.plugins.filter(file => file.enabled).length ?? 0) +
+    (list.vise?.scripts.filter(file => file.enabled).length ?? 0)
+  return `<div class="mods-page mods-workspace">
+    <header class="module-hero mods-hero">
+      <div class="module-hero-copy">
+        <span class="eyebrow">${esc(t('EXTENSIONS'))} · 01</span>
+        <h1>${esc(t('Mod Library'))}</h1>
+        <p>${esc(t('Manage native mods, VISE plugins and scripts from one place.'))}</p>
+      </div>
+      <div class="module-hero-actions">${refresh}</div>
+      <div class="module-stat-strip">
+        <div><strong>${nativeCount}</strong><span>${esc(t('Native files'))}</span></div>
+        <div><strong>${pluginCount + scriptCount}</strong><span>${esc(t('VISE items'))}</span></div>
+        <div><strong>${activeCount}</strong><span>${esc(t('Enabled'))}</span></div>
+      </div>
+    </header>
+    <div class="module-guidance">
+      <span class="module-guidance-mark">i</span>
+      <p>${esc(t('Only add mods you trust. Copy .dll or .asi files directly into the mods folder.'))}</p>
+    </div>
     ${busy ? `<p class="callout" role="status">${esc(t('Stop the current operation before changing mods.'))}</p>` : ''}
     ${list.warnings.length ? `<details class="mod-warning"><summary>${esc(t('Check your mod folders.'))}</summary>
       ${list.warnings.map(warning => `<bdi class="mod-path">${esc(warning)}</bdi>`).join('')}</details>` : ''}
-    <section class="card">
+    <section class="card module-card mods-native-card">
+      <div class="module-section-heading"><div><span class="eyebrow">${esc(t('CORE EXTENSIONS'))}</span><h2>${esc(t('Native mods'))}</h2><p>${esc(t('Files discovered in your configured mod directories.'))}</p></div><span class="module-count">${nativeCount.toString().padStart(2, '0')}</span></div>
       ${row(t('Native mods'), { kind: 'native' }, !disabled, list.noMods ? 'LARP_NO_MODS=1' : '', list.noMods)}
       ${native || `<p class="setting-desc">${esc(t('Select the game folder and vodka.exe.'))}</p>`}
       ${list.mods.length === 0 ? `<p class="setting-desc">${esc(t('No native mods found.'))}</p>` : ''}
-      <div class="mod-head">
+      <div class="mod-head mod-extra-folder">
         <div><strong>${esc(t('Extra mods folder'))}</strong>
           <p class="setting-desc">${esc(t('Optional. Mods here load first.'))}</p>
           ${extra && !list.folders.some(f => f.path === extra) ? `<bdi class="mod-path" dir="ltr">${esc(extra)}</bdi>` : ''}
@@ -85,8 +108,8 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
         </div>
       </div>
     </section>
-    ${visePanel}
-    <div class="mod-head"><p class="setting-desc">${esc(t('Check the console for mods that failed to load.'))}</p>
-      <button class="btn sm" data-tab="Console">${esc(t('Console'))}</button></div>
+    ${vise ? `<section class="module-card module-card-vise"><div class="module-section-heading"><div><span class="eyebrow">${esc(t('PLUGIN FRAMEWORK'))}</span><h2>VISE</h2><p>${esc(t('Manage VISE runtime, plugins and scripts.'))}</p></div><span class="module-count">${(pluginCount + scriptCount).toString().padStart(2, '0')}</span></div>${visePanel}</section>` : ''}
+    <footer class="module-footer-note"><p>${esc(t('Check the console for mods that failed to load.'))}</p>
+      <button class="btn sm" data-tab="Console">${esc(t('Open Console'))}</button></footer>
   </div>`
 }
