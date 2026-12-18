@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - perf/pipeline-warmup-first-pass
+      - ui-redesign
   workflow_dispatch:
 
 permissions:
@@ -114,7 +115,19 @@ jobs:
           "BUILD_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "BUILD_SUMS=$(Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: Upload UI branch build artifact
+        if: github.ref == 'refs/heads/ui-redesign'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OBSIDIAN-ui-redesign-win64
+          path: |
+            ${{ env.BUILD_ZIP }}
+            ${{ env.BUILD_SUMS }}
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish GitHub pre-release
+        if: github.ref == 'refs/heads/perf/pipeline-warmup-first-pass'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
