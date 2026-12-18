@@ -351,8 +351,11 @@ pub(crate) fn sweep() {
     trim_idle(&SHARED, idle);
 }
 
-pub(crate) fn stats() -> (u64, u64, u64) {
-    (COUNTS.live.load(Relaxed), COUNTS.kept.load(Relaxed), COUNTS.reserved.load(Relaxed))
+pub(crate) fn stats() -> [(u64, u64, u64); 2] {
+    [
+        (COUNTS.live.load(Relaxed), COUNTS.kept.load(Relaxed), COUNTS.reserved.load(Relaxed)),
+        (SHARED_COUNTS.live.load(Relaxed), SHARED_COUNTS.kept.load(Relaxed), SHARED_COUNTS.reserved.load(Relaxed)),
+    ]
 }
 
 #[cfg(test)]
