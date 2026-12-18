@@ -3929,31 +3929,93 @@ function renderSetup(): string {
   const problems = setupChecks.filter(c => c.status === 'bad' || c.status === 'warn')
   const fixable = setupChecks.filter(isBulkSetupFix)
   const needsAdmin = fixable.some(c => c.admin)
+  const gameFilesReady = pathStates.gameDir.state === 'ok' && pathStates.larpExe.state === 'ok'
+  const storageReady = pathStates.dataDir.state === 'ok' && pathStates.cacheDir.state === 'ok'
+  const checksDone = setupChecks.length > 0 && !setupLoading
+  const setupComplete = gameFilesReady && storageReady && checksDone && !setupChecks.some(c => c.status === 'bad')
+  const currentStep = !gameFilesReady ? 1 : !storageReady ? 2 : !checksDone ? 3 : setupComplete ? 4 : 3
   const list = setupChecks.length
     ? setupChecks.map(renderSetupRow).join('')
     : `<div class="empty-state">${setupLoading ? t('Checking your PC…') : t('Press Recheck to check your PC.')}</div>`
+  const pathRow = (key: keyof Paths) => renderPathSettingRow(key)
+  const stepState = (done: boolean, number: number) => done ? 'is-complete' : currentStep === number ? 'is-current' : 'is-pending'
+  const stepMark = (done: boolean, number: number) => done ? icons.check : String(number)
   return `
-    <div class="runtimes-stack">
-      <section class="runtimes-header-bar">
-        <div class="runtimes-summary">
-          <div class="runtimes-summary-top">
-            <span class="card-title">${tx('PC Setup')}</span>
-            <span class="readiness-pill">
-              <span class="dot ${problems.length ? 'warn' : setupChecks.length ? 'ok' : 'hollow'}"></span>
-              <span>${setupLoading ? t('Checking…') : problems.length ? t('{0} to look at', problems.length) : setupChecks.length ? t('Checks complete') : t('Not checked')}</span>
-            </span>
-          </div>
-          <p class="runtime-detail">${needsAdmin ? tx('Some fixes ask for administrator approval once. ') : ''}${tx('Nothing changes until you press a button.')}</p>
+    <div class="setup-wizard">
+      <section class="setup-hero">
+        <div class="setup-hero-copy">
+          <span class="dashboard-eyebrow">OBSIDIAN / INITIALIZATION</span>
+          <h2 class="dashboard-heading">${tx('Let’s get you ready.')}</h2>
+          <p class="dashboard-description">${tx('Three guided steps to configure your game, storage and PC.')}</p>
         </div>
-        <div class="runtimes-top-actions">
-          <button type="button" class="btn sm" id="setup-recheck" data-action="setup-recheck"${setupLoading ? ' disabled' : ''}>${icons.refresh}<span>${tx('Recheck')}</span></button>
-          <button type="button" class="btn primary" id="setup-apply-all" data-action="setup-apply-all"${!fixable.length || setupBusy || setupLoading ? ' disabled' : ''}>
-            ${icons.check}<span>${fixable.length ? t('Apply all recommended ({0})', fixable.length) : t('No automatic fixes')}</span>
-          </button>
+        <div class="setup-overall-status ${setupComplete ? 'is-complete' : ''}">
+          <span class="setup-overall-mark">${setupComplete ? icons.check : icons.spark}</span>
+          <span><strong>${setupComplete ? tx('Setup complete') : tx('Setup in progress')}</strong><small>${setupComplete ? tx('Your launcher is ready.') : tx('Your progress is saved automatically.')}</small></span>
         </div>
       </section>
-      <section class="card" aria-label="${tx('PC checks')}">${list}</section>
-      ${renderSaves()}
+      <section class="setup-progress" aria-label="${tx('Setup progress')}">
+        <div class="setup-progress-track"><span style="width:${setupComplete ? 100 : gameFilesReady && storageReady ? 66 : gameFilesReady ? 33 : 8}%"></span></div>
+        <div class="setup-progress-labels"><span>${tx('INITIALIZATION')}</span><strong>${setupComplete ? '100%' : gameFilesReady && storageReady ? '66%' : gameFilesReady ? '33%' : '0%'}</strong></div>
+      </section>
+      <section class="setup-stage ${stepState(gameFilesReady, 1)}">
+        <div class="setup-stage-head">
+          <span class="setup-stage-number">${stepMark(gameFilesReady, 1)}</span>
+          <div><span class="dashboard-card-label">STEP 01</span><h3>${tx('Game installation')}</h3><p>${tx('Point OBSIDIAN to your game folder and core executable.')}</p></div>
+          <span class="setup-stage-state">${gameFilesReady ? tx('COMPLETE') : currentStep === 1 ? tx('IN PROGRESS') : tx('PENDING')}</span>
+        </div>
+        <div class="setup-path-grid">
+          ${pathRow('gameDir')}
+          ${pathRow('larpExe')}
+        </div>
+      </section>
+      <section class="setup-stage ${stepState(storageReady, 2)}">
+        <div class="setup-stage-head">
+          <span class="setup-stage-number">${stepMark(storageReady, 2)}</span>
+          <div><span class="dashboard-card-label">STEP 02</span><h3>${tx('Data & cache locations')}</h3><p>${tx('Choose where OBSIDIAN stores game data, saves and compiled shaders.')}</p></div>
+          <span class="setup-stage-state">${storageReady ? tx('COMPLETE') : currentStep === 2 ? tx('IN PROGRESS') : tx('PENDING')}</span>
+        </div>
+        <div class="setup-path-grid">
+          ${pathRow('dataDir')}
+          ${pathRow('cacheDir')}
+        </div>
+        <details class="setup-optional-paths">
+          <summary>${tx('Optional & advanced paths')}</summary>
+          <div class="setup-path-grid">
+            ${pathRow('bindings')}
+            ${pathRow('shaderReplace')}
+          </div>
+        </details>
+      </section>
+      <section class="setup-stage ${stepState(checksDone && !problems.some(c => c.status === 'bad'), 3)}">
+        <div class="setup-stage-head">
+          <span class="setup-stage-number">${stepMark(checksDone && !problems.some(c => c.status === 'bad'), 3)}</span>
+          <div><span class="dashboard-card-label">STEP 03</span><h3>${tx('PC readiness')}</h3><p>${tx('Review compatibility checks and apply only the fixes you approve.')}</p></div>
+          <span class="setup-stage-state">${setupLoading ? tx('SCANNING') : problems.length ? t('{0} TO REVIEW', problems.length) : checksDone ? tx('READY') : tx('NOT CHECKED')}</span>
+        </div>
+        <div class="setup-check-summary">
+          <div><strong>${setupChecks.filter(c => c.status === 'ok').length}</strong><span>${tx('Passed')}</span></div>
+          <div><strong>${problems.length}</strong><span>${tx('To review')}</span></div>
+          <div><strong>${setupChecks.length}</strong><span>${tx('Total checks')}</span></div>
+        </div>
+        <div class="setup-stage-actions">
+          <span>${needsAdmin ? tx('Some fixes may request administrator approval.') : tx('No changes are made without your confirmation.')}</span>
+          <div class="runtimes-top-actions">
+            <button type="button" class="btn sm" id="setup-recheck" data-action="setup-recheck"${setupLoading ? ' disabled' : ''}>${icons.refresh}<span>${tx('Run checks again')}</span></button>
+            <button type="button" class="btn primary" id="setup-apply-all" data-action="setup-apply-all"${!fixable.length || setupBusy || setupLoading ? ' disabled' : ''}>${icons.check}<span>${fixable.length ? t('Apply recommended ({0})', fixable.length) : t('No automatic fixes')}</span></button>
+          </div>
+        </div>
+        <details class="setup-check-details" open>
+          <summary>${tx('View all PC checks')}</summary>
+          <div class="setup-check-list" aria-label="${tx('PC checks')}">${list}</div>
+        </details>
+      </section>
+      ${config.paths.dataDir ? `<section class="setup-stage setup-migration-stage">
+        <div class="setup-stage-head">
+          <span class="setup-stage-number">${icons.folder}</span>
+          <div><span class="dashboard-card-label">OPTIONAL</span><h3>${tx('Import existing saves')}</h3><p>${tx('Bring compatible LarpCity saves into OBSIDIAN. Existing saves are backed up first.')}</p></div>
+        </div>
+        ${renderSaves()}
+      </section>` : ''}
     </div>`
 }
 
