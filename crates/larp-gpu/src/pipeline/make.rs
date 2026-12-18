@@ -1648,13 +1648,13 @@ fn progress_panel(made: u64, of: u64) -> crate::overlay::Panel {
             Row {
                 band: Band::Title,
                 spans: vec![
-                    Span { column: 0, text: "OBSIDIAN / PIPELINE PREPARATION".into(), tone: Tone::Heading },
+                    Span { column: 0, text: "OBSIDIAN / PIPELINE PREPARATION".into(), tone: Tone::Value },
                 ],
             },
             Row {
                 band: Band::Plain,
                 spans: vec![
-                    Span { column: 0, text: "Compiling pipelines".into(), tone: Tone::Text },
+                    Span { column: 0, text: "Compiling pipelines".into(), tone: Tone::Dim },
                     Span { column: COLUMNS - count.len() as u16, text: count, tone: Tone::Value },
                 ],
             },
