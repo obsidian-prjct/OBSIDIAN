@@ -156,6 +156,7 @@ let updateInstalling = false
 let updateRevision = 0
 let updateProgress: UpdateProgress | undefined
 let updateDismissed = false
+let updateSnoozeTimer: number | undefined
 const UPDATE_SNOOZE_KEY = 'obsidian.updateSnoozeUntil'
 const UPDATE_SNOOZE_MS = 24 * 60 * 60 * 1000
 
@@ -170,8 +171,14 @@ function isUpdateSnoozed(): boolean {
 
 function snoozeUpdateReminder(): void {
   updateDismissed = true
+  window.clearTimeout(updateSnoozeTimer)
   try { localStorage.setItem(UPDATE_SNOOZE_KEY, String(Date.now() + UPDATE_SNOOZE_MS)) }
   catch { /* The update remains dismissed for this session. */ }
+  updateSnoozeTimer = window.setTimeout(() => {
+    updateDismissed = false
+    drawUpdateUi()
+    updateChrome()
+  }, UPDATE_SNOOZE_MS)
   drawUpdateUi()
 }
 let packages: Package[] = []
@@ -4547,7 +4554,11 @@ async function checkForUpdates(manual: boolean): Promise<void> {
   if (updateChecking || updateInstalling) return
   if (manual && updateInfo?.updateAvailable && updateDismissed) {
     updateDismissed = false
+    window.clearTimeout(updateSnoozeTimer)
+    try { localStorage.removeItem(UPDATE_SNOOZE_KEY) } catch { /* Ignore unavailable storage. */ }
     drawUpdateUi()
+    updateChrome()
+    if (tab === 'Updates') renderPane()
     return
   }
   updateChecking = true
@@ -4568,6 +4579,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
   } finally {
     updateChecking = false
     drawUpdateUi()
+    updateChrome()
     if (tab === 'Updates') renderPane()
   }
 }
