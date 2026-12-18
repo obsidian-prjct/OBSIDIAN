@@ -169,16 +169,27 @@ function isUpdateSnoozed(): boolean {
   return false
 }
 
+function scheduleUpdateReminder(): void {
+  window.clearTimeout(updateSnoozeTimer)
+  try {
+    const until = Number(localStorage.getItem(UPDATE_SNOOZE_KEY) || 0)
+    const remaining = until - Date.now()
+    if (remaining > 0) {
+      updateSnoozeTimer = window.setTimeout(() => {
+        updateDismissed = false
+        try { localStorage.removeItem(UPDATE_SNOOZE_KEY) } catch { /* Ignore unavailable storage. */ }
+        drawUpdateUi()
+        updateChrome()
+      }, remaining)
+    }
+  } catch { /* No persistent reminder when storage is unavailable. */ }
+}
+
 function snoozeUpdateReminder(): void {
   updateDismissed = true
-  window.clearTimeout(updateSnoozeTimer)
   try { localStorage.setItem(UPDATE_SNOOZE_KEY, String(Date.now() + UPDATE_SNOOZE_MS)) }
   catch { /* The update remains dismissed for this session. */ }
-  updateSnoozeTimer = window.setTimeout(() => {
-    updateDismissed = false
-    drawUpdateUi()
-    updateChrome()
-  }, UPDATE_SNOOZE_MS)
+  scheduleUpdateReminder()
   drawUpdateUi()
 }
 let packages: Package[] = []
@@ -4497,7 +4508,7 @@ function drawUpdateUi(): void {
       railBtn.title = t('OBSIDIAN v{0} is available — click to install', updateInfo.latestVersion)
     } else {
       railBtn.innerHTML = `<span class="rail-update-ver">v${esc(version)}</span><span class="rail-update-label">${tx('Check updates')}</span>`
-      railBtn.title = t('OBSIDIAN v{0} — check for updates (GitHub, mirror git.gtahub.st)', version)
+      railBtn.title = t('OBSIDIAN v{0} — check for updates from GitHub Releases', version)
     }
   }
 
@@ -4571,6 +4582,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
     }
     if (info.updateAvailable) {
       updateDismissed = !manual && isUpdateSnoozed()
+      if (updateDismissed) scheduleUpdateReminder()
     } else if (manual) {
       setNotice(t('OBSIDIAN v{0} is up to date.', info.currentVersion))
     }
@@ -5291,7 +5303,7 @@ function mountShell(): void {
             ).join('')}
           </nav>
           <div class="rail-footer">
-            <button type="button" class="rail-update-btn" id="rail-update-btn" data-action="check-update" title="${tx('Check for updates (GitHub, mirror git.gtahub.st)')}">
+            <button type="button" class="rail-update-btn" id="rail-update-btn" data-action="check-update" title="${tx('Check for updates from GitHub Releases')}">
               <span class="rail-update-ver">v0.2.0</span>
               <span class="rail-update-label">${tx('Check updates')}</span>
             </button>
