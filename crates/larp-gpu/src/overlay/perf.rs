@@ -631,23 +631,25 @@ mod sampler {
         if bytes >= 1 << 30 { format!("{:.1} GB", gb(bytes)) } else { format!("{} MB", bytes >> 20) }
     }
 
-    /// A pool's colour, harmonized with the VODKA launcher theme palette.
+    /// Pool colours are derived from the active OBSIDIAN palette so the
+    /// performance HUD never falls back to VODKA's unrelated accent colours.
     fn colour(pool: Pool) -> [u8; 3] {
+        let p = super::super::palette();
         match pool {
-            Pool::Streamed => [0xf9, 0x73, 0x16],   // Ember orange
-            Pool::Textures => [0xfb, 0xbf, 0x24],   // Warm amber
-            Pool::Copies => [0x4a, 0xde, 0x80],     // Ready green
-            Pool::FedHeap => [0x38, 0xbd, 0xf8],    // Crisp sky
-            Pool::Geometry => [0xc0, 0x84, 0xfc],   // Soft violet
-            Pool::RayTracing => [0xf8, 0x71, 0x71], // Coral red
-            Pool::Bind => [0x2d, 0xd4, 0xbf],       // Teal
-            Pool::FrameGen => [0xf4, 0x72, 0xb6],   // Rose
-            Pool::Sharpen => [0x86, 0xef, 0xac],    // Mint
-            Pool::RayReconstruction => [0x81, 0x8c, 0xf8], // Periwinkle
-            Pool::Upload => [0xa3, 0xe6, 0x35],     // Lime
-            Pool::ReadBack => [0xd6, 0xb2, 0x8a],   // Sand
-            Pool::Diagnostics => [0xa8, 0x9f, 0x96],// Warm stone
-            Pool::AliasPool => [0xfd, 0xe0, 0x47],  // Bright gold
+            Pool::Streamed => p.accent,
+            Pool::Textures => super::super::blend(p.accent, p.warn, 0.42),
+            Pool::Copies => p.ok,
+            Pool::FedHeap => super::super::blend(p.accent, p.fg_muted, 0.35),
+            Pool::Geometry => super::super::blend(p.accent, p.fg, 0.30),
+            Pool::RayTracing => p.danger,
+            Pool::Bind => super::super::blend(p.accent, p.ok, 0.45),
+            Pool::FrameGen => super::super::blend(p.accent, p.fg_muted, 0.55),
+            Pool::Sharpen => super::super::blend(p.ok, p.fg, 0.15),
+            Pool::RayReconstruction => super::super::blend(p.accent, p.fg, 0.50),
+            Pool::Upload => super::super::blend(p.accent, p.warn, 0.25),
+            Pool::ReadBack => p.fg_muted,
+            Pool::Diagnostics => p.fg_subtle,
+            Pool::AliasPool => p.warn,
         }
     }
 
