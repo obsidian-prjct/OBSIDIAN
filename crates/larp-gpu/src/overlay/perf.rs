@@ -905,7 +905,7 @@ mod sampler {
             s.minute.extend([5.0; 120]);
             s.times.extend([5.0; GRAPH]);
             let panel = s.panel();
-            let head = &panel.rows[0].spans;
+            let head = &panel.rows.iter().find(|row| row.band == Band::Head).expect("headline row").spans;
             assert_eq!(head[0].text, "160");
             assert_eq!(head.last().unwrap().text, "6.2 ms");
 
@@ -913,7 +913,8 @@ mod sampler {
             s.minute = VecDeque::from([20.0, 30.0]);
             s.times.clone_from(&s.minute);
             let panel = s.panel();
-            assert_eq!(panel.rows[0].spans[0].text, "40");
+            let head = &panel.rows.iter().find(|row| row.band == Band::Head).expect("headline row").spans;
+            assert_eq!(head[0].text, "40");
         }
 
         #[test]
