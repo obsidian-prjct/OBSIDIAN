@@ -2675,8 +2675,25 @@ function renderRuntimes(): string {
         .join('')
     : `<div class="empty-state">${runtimeLoading ? t('Verifying local runtime SHA-256 digests…') : t('Configure vodka.exe first to inspect runtimes.')}</div>`
 
+  const totalCount = recommended.length + optional.length
+  const pendingCount = pending.length
   return `
-    <div class="runtimes-stack">
+    <div class="runtimes-stack module-workspace">
+      <header class="module-hero runtimes-hero">
+        <div class="module-hero-copy">
+          <span class="eyebrow">${tx('DEPENDENCIES')} · 02</span>
+          <h1>${tx('Runtime Center')}</h1>
+          <p>${tx('Verified components required by OBSIDIAN and supported graphics features.')}</p>
+        </div>
+        <div class="module-hero-actions">
+          <button type="button" class="btn sm" data-action="refresh-runtimes"${runtimeLoading ? ' disabled' : ''}>${icons.refresh}<span>${tx('Recheck')}</span></button>
+        </div>
+        <div class="module-stat-strip">
+          <div><strong>${verifiedCount}</strong><span>${tx('Verified')}</span></div>
+          <div><strong>${pendingCount}</strong><span>${tx('Pending')}</span></div>
+          <div><strong>${totalCount}</strong><span>${tx('Available')}</span></div>
+        </div>
+      </header>
       <section class="runtimes-header-bar">
         <div class="runtimes-summary">
           <div class="runtimes-summary-top">
@@ -2816,7 +2833,15 @@ function updateConsoleFilterCounts(): void {
 function renderConsole(): string {
   const counts = logFilterCounts()
   return `
-    <div class="console-shell">
+    <div class="console-shell module-workspace console-workspace">
+      <header class="module-hero console-hero">
+        <div class="module-hero-copy">
+          <span class="eyebrow">${tx('DIAGNOSTICS')} · 03</span>
+          <h1>${tx('System Console')}</h1>
+          <p>${tx('Live process output, shader activity and runtime diagnostics.')}</p>
+        </div>
+        <div class="module-hero-status"><span class="module-live-dot"></span><span>${tx('Live log stream')}</span></div>
+      </header>
       <div class="console-toolbar">
         ${renderChoices('log-filter', 'console', 'Console output filter', logFilter, [
           { value: 'all', label: 'All', count: counts.all },
