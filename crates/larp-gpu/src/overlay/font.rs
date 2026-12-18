@@ -273,7 +273,7 @@ pub(crate) fn draw_text(
                     u32::from(DEFAULT_CHARSET),
                     0,
                     0,
-                    ANTIALIASED_QUALITY,
+                    u32::from(ANTIALIASED_QUALITY),
                     0,
                     face.as_ptr(),
                 );
@@ -287,7 +287,7 @@ pub(crate) fn draw_text(
                 break;
             }
             let old_font = SelectObject(dc, font as HGDIOBJ);
-            SetBkMode(dc, TRANSPARENT);
+            SetBkMode(dc, TRANSPARENT as i32);
             SetTextColor(dc, 0x00FF_FFFF);
             let wide: Vec<u16> = run.text.encode_utf16().collect();
             let written = TextOutW(
