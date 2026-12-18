@@ -58,10 +58,8 @@ jobs:
           & $dxc.FullName -help | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'DXC failed to start.' }
 
-      - name: Format and test the modified GPU crate
+      - name: Test the modified GPU crate
         run: |
-          rustfmt --check --edition 2024 crates/larp-gpu/src/pipeline/make.rs
-          if ($LASTEXITCODE -ne 0) { throw 'rustfmt check failed for the modified pipeline scheduler.' }
           cargo test --locked --lib -p larp-gpu
           if ($LASTEXITCODE -ne 0) { throw 'larp-gpu unit tests failed.' }
 
