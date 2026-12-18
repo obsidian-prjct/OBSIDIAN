@@ -2177,3 +2177,308 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
     transition: none !important;
   }
 }
+
+
+/* Performance and System dashboards */
+.dashboard-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding-bottom: 12px;
+}
+
+.dashboard-intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 0 4px;
+}
+
+.dashboard-eyebrow,
+.dashboard-card-label {
+  display: block;
+  color: var(--fg-subtle);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.dashboard-heading {
+  margin: 7px 0 0;
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 800;
+  letter-spacing: -.045em;
+  line-height: 1.05;
+}
+
+.dashboard-description {
+  margin: 8px 0 0;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+.dashboard-status,
+.dashboard-mini-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 7px 10px;
+  border: 1px solid rgba(216, 199, 255, .13);
+  border-radius: 999px;
+  background: rgba(23, 17, 36, .55);
+  color: rgba(216, 199, 255, .7);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .09em;
+  white-space: nowrap;
+}
+
+.dashboard-status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #82768f;
+}
+
+.dashboard-status.is-live i {
+  background: #9eecb8;
+  box-shadow: 0 0 12px rgba(158, 236, 184, .65);
+}
+
+.dashboard-metrics,
+.system-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dashboard-card {
+  min-width: 0;
+  padding: 19px 20px;
+  border: 1px solid rgba(216, 199, 255, .13);
+  border-radius: 17px;
+  background: linear-gradient(145deg, rgba(37, 26, 56, .78), rgba(23, 17, 36, .72));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .13), inset 0 1px 0 rgba(255, 255, 255, .045);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+}
+
+.dashboard-card-label {
+  color: rgba(216, 199, 255, .65);
+}
+
+.dashboard-value {
+  display: block;
+  margin-top: 15px;
+  color: #f5efff;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3vw, 40px);
+  font-weight: 800;
+  letter-spacing: -.045em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-value small {
+  margin-inline-start: 7px;
+  color: rgba(216, 199, 255, .65);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .08em;
+}
+
+.dashboard-value-session {
+  font-size: clamp(25px, 2.7vw, 35px);
+}
+
+.dashboard-card-note {
+  display: block;
+  margin: 12px 0 0;
+  color: rgba(216, 199, 255, .52);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.performance-primary {
+  border-color: rgba(177, 138, 255, .32);
+  background: linear-gradient(145deg, rgba(73, 43, 112, .68), rgba(23, 17, 36, .82));
+}
+
+.performance-chart-card,
+.pipeline-card,
+.system-limits-card {
+  padding: 20px 22px;
+}
+
+.dashboard-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.dashboard-section-head h3 {
+  margin: 6px 0 0;
+  color: #f5efff;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.perf-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 112px;
+  margin-top: 20px;
+  padding: 8px 2px 0;
+  border-bottom: 1px solid rgba(216, 199, 255, .16);
+}
+
+.perf-chart-bar {
+  flex: 1 1 0;
+  min-width: 2px;
+  height: var(--bar-height);
+  border-radius: 4px 4px 1px 1px;
+  background: linear-gradient(180deg, #b18aff, #7040c4);
+  opacity: .78;
+  transition: height 220ms ease, opacity 180ms ease;
+}
+
+.perf-chart-bar:last-child {
+  opacity: 1;
+  box-shadow: 0 0 14px rgba(137, 87, 229, .32);
+}
+
+.perf-chart-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  color: rgba(216, 199, 255, .45);
+  font-size: 12px;
+}
+
+.perf-chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 7px;
+  color: rgba(216, 199, 255, .4);
+  font-size: 10px;
+}
+
+.pipeline-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.pipeline-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: 11px;
+  background: rgba(11, 9, 18, .38);
+}
+
+.pipeline-metrics span {
+  color: rgba(216, 199, 255, .56);
+  font-size: 11px;
+}
+
+.pipeline-metrics strong {
+  color: #f5efff;
+  font-size: 20px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.system-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.system-gpu-card {
+  grid-column: span 2;
+}
+
+.system-gpu-name,
+.system-os-name {
+  display: block;
+  margin-top: 14px;
+  color: #f5efff;
+  font-size: clamp(17px, 2vw, 23px);
+  font-weight: 750;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.system-os-name {
+  font-size: 18px;
+}
+
+.system-coverage-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(216, 199, 255, .09);
+  color: rgba(216, 199, 255, .7);
+  font-size: 12px;
+}
+
+.system-coverage-row:last-of-type {
+  border-bottom: 0;
+}
+
+.system-coverage-row strong {
+  color: rgba(245, 239, 255, .82);
+  font-size: 11px;
+  font-weight: 650;
+  text-align: end;
+}
+
+@media (max-width: 900px) {
+  .dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-metrics .performance-primary {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 680px) {
+  .dashboard-intro {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .dashboard-metrics,
+  .system-grid,
+  .pipeline-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-metrics .performance-primary,
+  .system-gpu-card {
+    grid-column: auto;
+  }
+  .system-coverage-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .system-coverage-row strong {
+    text-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perf-chart-bar {
+    transition: none !important;
+  }
+}
