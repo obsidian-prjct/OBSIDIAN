@@ -5,6 +5,7 @@ on:
     branches:
       - perf/pipeline-warmup-first-pass
       - ui-redesign
+      - perf/upstream-v0.7.7-audit
   workflow_dispatch:
 
 permissions:
