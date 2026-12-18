@@ -2049,3 +2049,131 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
     transition: none !important;
   }
 }
+
+
+/* User-controlled compact navigation rail */
+.app-frame .shell {
+  transition: grid-template-columns 320ms cubic-bezier(.16, 1, .3, 1);
+}
+
+.rail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rail-head .wordmark {
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-top: 5px;
+  border: 1px solid rgba(216, 199, 255, .16);
+  border-radius: 10px;
+  background: rgba(37, 26, 56, .42);
+  color: rgba(216, 199, 255, .78);
+  cursor: pointer;
+  transition: color 180ms ease, background 180ms ease, border-color 180ms ease, transform 320ms cubic-bezier(.16, 1, .3, 1);
+}
+
+.sidebar-toggle svg {
+  width: 17px;
+  height: 17px;
+}
+
+.sidebar-toggle:hover {
+  color: #fff;
+  border-color: rgba(177, 138, 255, .5);
+  background: rgba(137, 87, 229, .2);
+}
+
+.app-frame.sidebar-collapsed {
+  --rail-width: 76px;
+}
+
+.app-frame.sidebar-collapsed .rail {
+  padding-inline: 9px;
+}
+
+.app-frame.sidebar-collapsed .rail-head {
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-frame.sidebar-collapsed .rail-head .wordmark {
+  flex: none;
+  width: 100%;
+  align-items: center;
+  padding: 8px 0 2px;
+}
+
+.app-frame.sidebar-collapsed .wordmark-logo {
+  width: 42px;
+  max-height: 42px;
+  object-position: center;
+}
+
+.app-frame.sidebar-collapsed .wordmark-name {
+  font-size: 14px;
+  line-height: 1;
+  letter-spacing: -.04em;
+}
+
+.app-frame.sidebar-collapsed .wordmark-by,
+.app-frame.sidebar-collapsed .nav-label,
+.app-frame.sidebar-collapsed .nav-meta,
+.app-frame.sidebar-collapsed .rail-update-label {
+  display: none !important;
+}
+
+.app-frame.sidebar-collapsed .sidebar-toggle {
+  width: 38px;
+  height: 32px;
+  margin: 0;
+  background: rgba(137, 87, 229, .14);
+}
+
+.app-frame.sidebar-collapsed .sidebar-toggle svg {
+  transform: rotate(180deg);
+}
+
+.app-frame.sidebar-collapsed .nav-item {
+  justify-content: center;
+  gap: 0;
+  padding-inline: 0;
+}
+
+.app-frame.sidebar-collapsed .nav-item > svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+
+.app-frame.sidebar-collapsed .rail-footer {
+  padding-top: 10px;
+}
+
+.app-frame.sidebar-collapsed .rail-update-btn {
+  justify-content: center;
+  min-height: 38px;
+  padding-inline: 0;
+}
+
+.app-frame.sidebar-collapsed .rail-update-ver {
+  font-size: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-frame .shell,
+  .sidebar-toggle {
+    transition: none !important;
+  }
+}
