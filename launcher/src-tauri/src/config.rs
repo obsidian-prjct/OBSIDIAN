@@ -171,7 +171,7 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            preset: "ember".into(),
+            preset: "obsidian".into(),
             colors: Default::default(),
         }
     }
@@ -302,6 +302,12 @@ impl Config {
                     .ok()
                     .and_then(|exe| exe.parent().map(Path::to_owned));
                 let mut dirty = migrate_core_exe(&mut config.paths, beside.as_deref());
+                // VODKA's inherited default was Ember. Migrate that untouched
+                // default to OBSIDIAN, while preserving explicitly customized palettes.
+                if config.theme.preset == "ember" && config.theme.colors.is_empty() {
+                    config.theme.preset = "obsidian".into();
+                    dirty = true;
+                }
                 let clamped = config.launch.subrender_workers.clamp(5, 8);
                 if clamped != config.launch.subrender_workers {
                     config.launch.subrender_workers = clamped;
@@ -674,6 +680,33 @@ mod tests {
         let loaded = Config::load(dir.path()).unwrap();
         assert_eq!(loaded.language, "de");
         assert_eq!(loaded.launch.console, "series-x");
+    }
+
+    #[test]
+    fn migrates_untouched_legacy_ember_palette_to_obsidian() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher-config.json");
+        fs::write(&path, r#"{"theme":{"preset":"ember"}}"#).unwrap();
+
+        let loaded = Config::load(dir.path()).unwrap();
+        assert_eq!(loaded.theme.preset, "obsidian");
+        let saved: serde_json::Value =
+            serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(saved["theme"]["preset"], "obsidian");
+    }
+
+    #[test]
+    fn preserves_an_explicit_legacy_ember_palette_with_custom_colors() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("launcher-config.json"),
+            r##"{"theme":{"preset":"ember","colors":{"accent":"#ff5500"}}}"##,
+        )
+        .unwrap();
+
+        let loaded = Config::load(dir.path()).unwrap();
+        assert_eq!(loaded.theme.preset, "ember");
+        assert_eq!(loaded.theme.colors["accent"], "#ff5500");
     }
 
     #[test]
