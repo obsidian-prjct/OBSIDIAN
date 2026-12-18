@@ -1773,7 +1773,7 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .version-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; justify-content: flex-end; }
 
 
-/* OBSIDIAN UI refinement — graphite workspace.
+/* OBSIDIAN UI refinement — token-driven violet workspace.
    Presentation-only overrides; existing DOM hooks and interaction model stay intact. */
 :root {
   --rail-width: 224px;
@@ -1781,55 +1781,61 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   --footer-height: 68px;
   --r: 10px;
   --r-in: 8px;
-  --page: #0e131a;
-  --frame: #090c10;
-  --raise: #19212b;
-  --raise-hi: #222e3b;
-  --well: #0b1016;
-  --line: color-mix(in srgb, #9db2ca 13%, transparent);
-  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --page: color-mix(in srgb, var(--bg-elevated) 78%, var(--surface));
+  --frame: var(--bg);
+  --raise: var(--bg-elevated);
+  --raise-hi: var(--surface-hover);
+  --well: color-mix(in srgb, var(--bg) 88%, var(--surface));
+  --line: color-mix(in srgb, var(--fg) 10%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --glass-bg: color-mix(in srgb, var(--bg-elevated) 76%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--surface) 84%, transparent);
+  --glass-border: color-mix(in srgb, var(--fg) 15%, transparent);
+  --glass-highlight: color-mix(in srgb, var(--highlight, var(--fg)) 32%, transparent);
+  --glass-blur: 18px;
+  --glass-shadow: 0 16px 48px rgb(0 0 0 / 28%);
 }
 .app-frame {
   background: radial-gradient(ellipse at 78% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 42%), var(--frame);
 }
-.titlebar { background: #090c10; border-bottom: 1px solid #202a36; }
-.rail { padding: 18px 13px 14px; background: #0b1016; border-inline-end: 1px solid #202a36; }
+.titlebar { background: var(--bg); border-bottom: 1px solid var(--border); }
+.rail { padding: 18px 13px 14px; background: var(--bg-elevated); border-inline-end: 1px solid var(--border); }
 .wordmark { padding: 8px 10px 30px; gap: 8px; }
 .wordmark-name { font-size: 29px; letter-spacing: -.045em; line-height: 1; }
 .wordmark-by {
   padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
-  border-radius: 5px; background: color-mix(in srgb, var(--accent) 13%, #0b1016);
-  color: #c7d7e9; font-size: 9.5px; letter-spacing: .16em;
+  border-radius: 5px; background: color-mix(in srgb, var(--accent) 13%, var(--bg-elevated));
+  color: var(--fg); font-size: 9.5px; letter-spacing: .16em;
 }
 .rail-nav { gap: 5px; }
 .nav-item {
   min-height: 44px; border: 1px solid transparent; border-radius: 9px; color: #9aa9ba;
   transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
 }
-.nav-item:hover:not(:disabled) { background: #151e29; border-color: #273545; color: #edf3fa; }
+.nav-item:hover:not(:disabled) { background: var(--surface); border-color: var(--border); color: var(--fg); }
 .nav-item[aria-selected="true"] {
-  background: linear-gradient(100deg, #1b2938, #151e29); border-color: #304255; color: #f2f6fb;
+  background: linear-gradient(100deg, var(--surface), var(--bg-elevated)); border-color: var(--border-strong); color: var(--fg);
 }
-.nav-item[aria-selected="true"] > svg { color: #b4c9e0; }
+.nav-item[aria-selected="true"] > svg { color: var(--highlight, var(--fg)); }
 .rail-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid #202a36; }
-.rail-update-btn { min-height: 48px; border: 1px solid #273545; border-radius: 9px; background: #141c26; }
-.rail-update-btn:hover:not(:disabled) { border-color: #40566e; background: #1a2633; }
-.workspace { background: #0e131a; border-start-start-radius: 0; }
+.rail-update-btn { min-height: 48px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+.rail-update-btn:hover:not(:disabled) { border-color: var(--border-strong); background: var(--surface-hover); }
+.workspace { background: var(--bg); border-start-start-radius: 0; }
 .canvas {
-  background: radial-gradient(ellipse at 75% 0%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 46%), #0e131a;
+  background: radial-gradient(ellipse at 75% 0%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 46%), var(--bg);
 }
 .canvas-inner { max-width: 1120px; padding: 34px clamp(26px, 4vw, 54px) 30px; }
 .page-head { margin-bottom: 24px; }
 .page-title { font-size: clamp(28px, 3vw, 34px); letter-spacing: -.035em; line-height: 1.12; }
 .page-meta { margin-top: 8px; max-width: 76ch; color: #9aa9ba; font-size: 14px; }
-.notice, .update-banner { border-radius: 10px; border-color: #344253; background: #151e28; }
+.notice, .update-banner { border-radius: 10px; border-color: var(--border-strong); background: var(--bg-elevated); }
 .card, .panel, .setting-group { border-radius: 12px; }
-.actionbar { background: #0a0e13; border-top: 1px solid #202a36; padding-inline: 24px; }
+.actionbar { background: var(--bg); border-top: 1px solid var(--border); padding-inline: 24px; }
 .btn { border-radius: 9px; transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
 .btn.primary:hover:not(:disabled) { box-shadow: 0 5px 20px color-mix(in srgb, var(--accent) 22%, transparent); }
 .btn-launch { min-width: 164px; height: 46px; border-radius: 10px; }
-.input, .select-native { border: 1px solid #293646; border-radius: 9px; background: #0b1118; }
-.input:focus, .select-native:focus { border-color: #718ca9; }
+.input, .select-native { border: 1px solid var(--border); border-radius: 9px; background: var(--bg-elevated); }
+.input:focus, .select-native:focus { border-color: var(--accent); }
 @media (max-width: 900px) {
   :root { --rail-width: 196px; }
   .canvas-inner { padding-inline: 24px; }
