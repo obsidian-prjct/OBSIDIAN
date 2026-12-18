@@ -517,7 +517,7 @@ pub(super) fn apply(
             let dest = root.join(rel);
             staged.push((stage(&dest, bytes)?, dest, bytes));
         }
-        let canonical = root.join(package().launcher_name.unwrap_or("obsidian-launcher.exe"));
+        let canonical = root.join(package.launcher_name.unwrap_or("obsidian-launcher.exe"));
         let mut launchers = Vec::new();
         let mut target = current;
         if let (Some(current), Some(bytes)) = (current, &package.launcher) {
@@ -640,7 +640,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let current = root.join("portable.exe");
-        let canonical = root.join(package.launcher_name.unwrap_or("obsidian-launcher.exe"));
+        let canonical = root.join(package().launcher_name.unwrap_or("obsidian-launcher.exe"));
         let core = root.join("vodka.exe");
         let shaders = root.join("shader-replace");
         fs::write(&current, b"portable").unwrap();
