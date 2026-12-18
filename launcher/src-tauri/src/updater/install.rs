@@ -517,7 +517,7 @@ pub(super) fn apply(
             let dest = root.join(rel);
             staged.push((stage(&dest, bytes)?, dest, bytes));
         }
-        let canonical = root.join(package.launcher_name.unwrap_or("obsidian-launcher.exe"));
+        let canonical = root.join(package().launcher_name.unwrap_or("obsidian-launcher.exe"));
         let mut launchers = Vec::new();
         let mut target = current;
         if let (Some(current), Some(bytes)) = (current, &package.launcher) {
@@ -564,6 +564,7 @@ mod tests {
             ],
             launcher: Some(b"new launcher".to_vec()),
             launcher_name: Some("vodka-launcher.exe"),
+            paired_runtime: true,
         }
     }
 
