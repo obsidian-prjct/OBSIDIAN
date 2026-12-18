@@ -404,10 +404,10 @@ mod tests {
     fn placements_are_counted_until_the_last_placed_reference_drops() {
         let counts = counts();
         let slabs = Mutex::new(Slabs::<u32>::new(counts));
-        let a = allocate(&slabs, 1, Kind::Owned, |_| true, |_| Some(7)).unwrap();
-        let b = allocate(&slabs, ALIGN + 1, Kind::Owned, |_| unreachable!(), |_| unreachable!()).unwrap();
+        let a = allocate(&slabs, ALIGN - 1, Kind::Owned, |_| true, |_| Some(7)).unwrap();
+        let b = allocate(&slabs, ALIGN, Kind::Owned, |_| unreachable!(), |_| unreachable!()).unwrap();
         assert_eq!((a.0, a.1, b.0, b.1), (7, 0, 7, ALIGN));
-        assert_eq!(counts.live.load(Relaxed), 3 * ALIGN);
+        assert_eq!(counts.live.load(Relaxed), 2 * ALIGN);
         assert_eq!(counts.kept.load(Relaxed), 8 * ALIGN);
         drop((a, b));
         assert_eq!(counts.live.load(Relaxed), 0);
