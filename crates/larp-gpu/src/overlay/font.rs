@@ -198,7 +198,7 @@ pub(crate) fn draw_text(
     use windows_sys::Win32::Graphics::Gdi::{
         ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC,
         CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DeleteDC, DeleteObject,
-        DIB_RGB_COLORS, FW_BOLD, FW_NORMAL, HDC, HGDIOBJ, RGBQUAD, SelectObject, SetBkMode,
+        DIB_RGB_COLORS, FW_BOLD, FW_NORMAL, HDC, HGDIOBJ, HFONT, RGBQUAD, SelectObject, SetBkMode,
         SetTextColor, TextOutW, TRANSPARENT,
     };
 
@@ -246,6 +246,7 @@ pub(crate) fn draw_text(
 
         let old_bitmap = SelectObject(dc, bitmap as HGDIOBJ);
         let face: Vec<u16> = "Segoe UI".encode_utf16().chain([0]).collect();
+        let mut fonts: Vec<(u32, bool, HFONT)> = Vec::new();
         let mut ok = true;
 
         for run in runs {
@@ -253,22 +254,34 @@ pub(crate) fn draw_text(
                 continue;
             }
             ptr::write_bytes(bits, 0, pixels.len() * 4);
-            let font = CreateFontW(
-                -(run.height.max(10) as i32),
-                0,
-                0,
-                0,
-                if run.bold { FW_BOLD.cast_signed() } else { FW_NORMAL.cast_signed() },
-                0,
-                0,
-                0,
-                u32::from(DEFAULT_CHARSET),
-                0,
-                0,
-                ANTIALIASED_QUALITY,
-                0,
-                face.as_ptr(),
-            );
+            let font_height = run.height.max(10);
+            let font = if let Some((_, _, handle)) = fonts
+                .iter()
+                .find(|(size, bold, _)| *size == font_height && *bold == run.bold)
+            {
+                *handle
+            } else {
+                let created = CreateFontW(
+                    -(font_height as i32),
+                    0,
+                    0,
+                    0,
+                    if run.bold { FW_BOLD.cast_signed() } else { FW_NORMAL.cast_signed() },
+                    0,
+                    0,
+                    0,
+                    u32::from(DEFAULT_CHARSET),
+                    0,
+                    0,
+                    ANTIALIASED_QUALITY,
+                    0,
+                    face.as_ptr(),
+                );
+                if !created.is_null() {
+                    fonts.push((font_height, run.bold, created));
+                }
+                created
+            };
             if font.is_null() {
                 ok = false;
                 break;
@@ -285,7 +298,6 @@ pub(crate) fn draw_text(
                 wide.len().min(i32::MAX as usize) as i32,
             );
             SelectObject(dc, old_font);
-            DeleteObject(font as HGDIOBJ);
             if written == 0 {
                 ok = false;
                 break;
@@ -307,6 +319,9 @@ pub(crate) fn draw_text(
             }
         }
 
+        for (_, _, font) in fonts {
+            DeleteObject(font as HGDIOBJ);
+        }
         SelectObject(dc, old_bitmap);
         DeleteObject(bitmap as HGDIOBJ);
         DeleteDC(dc);
