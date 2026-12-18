@@ -95,6 +95,8 @@ import './shell.css'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'Play', label: 'Play', icon: icons.play },
+  { id: 'Performance', label: 'Performance', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0M12 13l4-4M7 17h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+  { id: 'System', label: 'System', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20h8M12 16v4M7 8h3m4 0h3m-10 4h3m4 0h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' },
   { id: 'Setup', label: 'PC Setup', icon: icons.setup },
   { id: 'Settings', label: 'Settings', icon: icons.settings },
   { id: 'Mods', label: 'Mods', icon: icons.mods },
@@ -203,6 +205,7 @@ let capturingBind: { action: string; index: number | null } | null = null
 let lookKeysOpen = false
 
 let telemetry: LiveTelemetry = { startedAt: null, fps: null, frameMs: null }
+let fpsHistory: number[] = []
 let shaderStats = new ShaderStats()
 let shaderResult: { interrupted: boolean } | undefined
 
@@ -713,6 +716,7 @@ function scheduleColorSave(): void {
 
 function resetLiveMetrics(kind: ProcessKind): void {
   telemetry = { startedAt: Date.now(), fps: null, frameMs: null }
+  if (kind === 'play') fpsHistory = []
   if (kind === 'shaders') {
     shaderStats = new ShaderStats()
     shaderResult = undefined
@@ -722,8 +726,13 @@ function resetLiveMetrics(kind: ProcessKind): void {
 function ingestLogMetrics(line: LogLine): void {
   const text = line.text
   if (process?.active && process.kind === 'play' && updateFrameMetrics(telemetry, text)) {
+    if (telemetry.fps != null) {
+      fpsHistory.push(telemetry.fps)
+      if (fpsHistory.length > 48) fpsHistory.shift()
+    }
     updateHeroLiveReadout()
     updateTopbarLiveChip()
+    updatePerformanceDashboard()
   }
   if (process?.kind === 'shaders' && shaderStats.ingest(text)) updateShaderDrawer()
 
@@ -748,6 +757,10 @@ function getTopbarSubtitle(): string {
       return ready
         ? t('Changes save automatically')
         : t('Select the game folder and vodka.exe.')
+    case 'Performance':
+      return t('Live FPS, frame time and shader pipeline analytics.')
+    case 'System':
+      return t('Detected hardware and operating system information.')
     case 'Setup':
       return t('Check your PC for common problems.')
     case 'Settings':
@@ -2968,6 +2981,158 @@ function applyTokenColorChange(tokenKey: string, hexValue: string, fromCoreAccen
  * Main View Renderer
  * ============================================================================ */
 
+function renderPerformanceBars(): string {
+  if (!fpsHistory.length) {
+    return '<div class="perf-chart-empty">Waiting for live game telemetry…</div>'
+  }
+  const ceiling = Math.max(60, ...fpsHistory)
+  return fpsHistory.map((fps, index) => {
+    const height = Math.max(5, Math.min(100, (fps / ceiling) * 100))
+    return `<span class="perf-chart-bar" style="--bar-height:${height.toFixed(1)}%" title="${fps.toFixed(1)} FPS" aria-label="Sample ${index + 1}: ${fps.toFixed(1)} FPS"></span>`
+  }).join('')
+}
+
+function renderPerformance(): string {
+  const active = !!process?.active && process.kind === 'play'
+  const fps = telemetry.fps == null ? '—' : telemetry.fps.toFixed(0)
+  const frameMs = telemetry.frameMs == null ? '—' : telemetry.frameMs.toFixed(2)
+  const elapsed = active && telemetry.startedAt ? formatDuration(Date.now() - telemetry.startedAt) : '—'
+  const shaderProgress = shaderStats.done != null && shaderStats.total != null
+    ? `${shaderStats.done.toLocaleString()} / ${shaderStats.total.toLocaleString()}`
+    : process?.active && process.kind === 'shaders' && process.done != null && process.total != null
+      ? `${process.done.toLocaleString()} / ${process.total.toLocaleString()}`
+      : '—'
+  const pipelineCount = shaderStats.pipelines == null ? '—' : shaderStats.pipelines.toLocaleString()
+  const cachedCount = shaderStats.cached == null ? '—' : shaderStats.cached.toLocaleString()
+  const status = active ? 'GAME RUNNING · LIVE TELEMETRY' : process?.active && process.kind === 'shaders' ? 'SHADER PREPARATION' : 'WAITING FOR GAME SESSION'
+  return `
+    <div class="dashboard-stack">
+      <section class="dashboard-intro">
+        <div>
+          <span class="dashboard-eyebrow">OBSIDIAN / LIVE ANALYTICS</span>
+          <h2 class="dashboard-heading">Performance</h2>
+          <p class="dashboard-description">Real runtime metrics and shader pipeline activity.</p>
+        </div>
+        <span class="dashboard-status ${active ? 'is-live' : ''}" id="performance-status"><i></i>${status}</span>
+      </section>
+      <section class="dashboard-metrics">
+        <article class="dashboard-card performance-primary">
+          <span class="dashboard-card-label">FRAME RATE</span>
+          <strong class="dashboard-value" id="performance-fps">${fps}<small>FPS</small></strong>
+          <span class="dashboard-card-note">Latest runtime sample</span>
+        </article>
+        <article class="dashboard-card">
+          <span class="dashboard-card-label">FRAME TIME</span>
+          <strong class="dashboard-value" id="performance-frame-ms">${frameMs}<small>MS</small></strong>
+          <span class="dashboard-card-note">Average reported frame interval</span>
+        </article>
+        <article class="dashboard-card">
+          <span class="dashboard-card-label">SESSION</span>
+          <strong class="dashboard-value dashboard-value-session" id="performance-session">${elapsed}</strong>
+          <span class="dashboard-card-note">Current game process</span>
+        </article>
+      </section>
+      <section class="dashboard-card performance-chart-card">
+        <div class="dashboard-section-head">
+          <div><span class="dashboard-card-label">FRAME PACING</span><h3>Recent FPS samples</h3></div>
+          <span class="dashboard-mini-tag">UP TO 48 SAMPLES</span>
+        </div>
+        <div class="perf-chart" id="performance-chart" role="img" aria-label="Recent frame rate samples">${renderPerformanceBars()}</div>
+        <div class="perf-chart-axis"><span>Older</span><span>Latest</span></div>
+        <p class="dashboard-card-note">Samples are collected from the game's runtime log. The chart remains empty until telemetry is reported.</p>
+      </section>
+      <section class="dashboard-card pipeline-card">
+        <div class="dashboard-section-head">
+          <div><span class="dashboard-card-label">PIPELINE INTELLIGENCE</span><h3>Shader preparation</h3></div>
+          <span class="dashboard-mini-tag">${process?.active && process.kind === 'shaders' ? 'ACTIVE' : 'RUNTIME DATA'}</span>
+        </div>
+        <div class="pipeline-metrics">
+          <div><span>Processed</span><strong id="performance-pipelines-done">${shaderProgress}</strong></div>
+          <div><span>Cached</span><strong id="performance-pipelines-cached">${cachedCount}</strong></div>
+          <div><span>Pipelines</span><strong id="performance-pipelines-count">${pipelineCount}</strong></div>
+        </div>
+        <p class="dashboard-card-note">Pipeline counters appear when the runtime reports shader preparation results.</p>
+      </section>
+    </div>`
+}
+
+function renderSystem(): string {
+  const gpu = hardware?.gpu ? esc(hardware.gpu) : hardware ? 'GPU not reported' : 'Detecting hardware…'
+  const vram = hardware?.vramBytes != null ? formatBytes(hardware.vramBytes) : 'Not reported'
+  const cores = hardware?.logicalCores != null ? String(hardware.logicalCores) : 'Not reported'
+  const os = hardware?.os ? esc(hardware.os) : 'Detecting operating system…'
+  return `
+    <div class="dashboard-stack">
+      <section class="dashboard-intro">
+        <div>
+          <span class="dashboard-eyebrow">OBSIDIAN / HARDWARE PROFILE</span>
+          <h2 class="dashboard-heading">System</h2>
+          <p class="dashboard-description">Hardware and platform information detected by OBSIDIAN.</p>
+        </div>
+        <span class="dashboard-status ${hardware ? 'is-live' : ''}"><i></i>${hardware ? 'HARDWARE DETECTED' : 'SCANNING SYSTEM'}</span>
+      </section>
+      <section class="system-grid">
+        <article class="dashboard-card system-gpu-card">
+          <span class="dashboard-card-label">GRAPHICS PROCESSOR</span>
+          <strong class="system-gpu-name" id="system-gpu">${gpu}</strong>
+          <span class="dashboard-card-note">Primary high-performance adapter reported by DXGI.</span>
+        </article>
+        <article class="dashboard-card">
+          <span class="dashboard-card-label">DEDICATED VIDEO MEMORY</span>
+          <strong class="dashboard-value" id="system-vram">${vram}</strong>
+          <span class="dashboard-card-note">Dedicated VRAM reported by the graphics adapter.</span>
+        </article>
+        <article class="dashboard-card">
+          <span class="dashboard-card-label">LOGICAL PROCESSORS</span>
+          <strong class="dashboard-value" id="system-cores">${cores}</strong>
+          <span class="dashboard-card-note">Available logical processor count.</span>
+        </article>
+        <article class="dashboard-card">
+          <span class="dashboard-card-label">OPERATING SYSTEM</span>
+          <strong class="system-os-name" id="system-os">${os}</strong>
+          <span class="dashboard-card-note">Platform version detected by the native backend.</span>
+        </article>
+      </section>
+      <section class="dashboard-card system-limits-card">
+        <div class="dashboard-section-head">
+          <div><span class="dashboard-card-label">DETECTION COVERAGE</span><h3>Hardware probe status</h3></div>
+          <span class="dashboard-mini-tag">NATIVE BACKEND</span>
+        </div>
+        <div class="system-coverage-row"><span>System RAM capacity</span><strong>Not exposed by current hardware probe</strong></div>
+        <div class="system-coverage-row"><span>CPU model name</span><strong>Not exposed by current hardware probe</strong></div>
+        <div class="system-coverage-row"><span>Thermal sensors</span><strong>Not exposed by current hardware probe</strong></div>
+        <p class="dashboard-card-note">These fields are intentionally not estimated. They can be added in a later native hardware-detection update.</p>
+      </section>
+    </div>`
+}
+
+function updatePerformanceDashboard(): void {
+  const fps = el('performance-fps')
+  const frame = el('performance-frame-ms')
+  const session = el('performance-session')
+  const chart = el('performance-chart')
+  const status = el('performance-status')
+  if (fps) fps.innerHTML = telemetry.fps == null ? '—<small>FPS</small>' : `${telemetry.fps.toFixed(0)}<small>FPS</small>`
+  if (frame) frame.innerHTML = telemetry.frameMs == null ? '—<small>MS</small>' : `${telemetry.frameMs.toFixed(2)}<small>MS</small>`
+  if (session) session.textContent = process?.active && process.kind === 'play' && telemetry.startedAt
+    ? formatDuration(Date.now() - telemetry.startedAt) : '—'
+  if (chart) chart.innerHTML = renderPerformanceBars()
+  if (status) {
+    const active = !!process?.active && process.kind === 'play'
+    status.classList.toggle('is-live', active)
+    status.innerHTML = `<i></i>${active ? 'GAME RUNNING · LIVE TELEMETRY' : process?.active && process.kind === 'shaders' ? 'SHADER PREPARATION' : 'WAITING FOR GAME SESSION'}`
+  }
+  const progress = el('performance-pipelines-done')
+  const cached = el('performance-pipelines-cached')
+  const pipelines = el('performance-pipelines-count')
+  if (progress) progress.textContent = shaderStats.done != null && shaderStats.total != null
+    ? `${shaderStats.done.toLocaleString()} / ${shaderStats.total.toLocaleString()}`
+    : process?.active && process.kind === 'shaders' && process.done != null && process.total != null
+      ? `${process.done.toLocaleString()} / ${process.total.toLocaleString()}` : '—'
+  if (cached) cached.textContent = shaderStats.cached == null ? '—' : shaderStats.cached.toLocaleString()
+  if (pipelines) pipelines.textContent = shaderStats.pipelines == null ? '—' : shaderStats.pipelines.toLocaleString()
+}
+
 function renderPane(): void {
   const canvas = el('canvas')
   const pane = el('pane')
@@ -2980,6 +3145,12 @@ function renderPane(): void {
   switch (tab) {
     case 'Play':
       replaceContent(pane, renderPlay())
+      break
+    case 'Performance':
+      replaceContent(pane, renderPerformance())
+      break
+    case 'System':
+      replaceContent(pane, renderSystem())
       break
     case 'Setup':
       replaceContent(pane, renderSetup())
@@ -5011,6 +5182,7 @@ async function main(): Promise<void> {
         if (process.kind === 'play') void refreshSettings()
       }
       updateChrome()
+      updatePerformanceDashboard()
     }),
     listen<LogLine[]>('process-log', ({ payload }) => {
       const ts = formatTimestamp()
@@ -5053,6 +5225,11 @@ async function main(): Promise<void> {
     void syncWindowMaxState()
     void applyUiScale()
   })
+  window.setInterval(() => {
+    if (tab === 'Performance' && process?.active && process.kind === 'play') {
+      updatePerformanceDashboard()
+    }
+  }, 1000)
 
   if (boot.notice) {
     setNotice(boot.notice + '\n' + boot.configPath, true)
@@ -5080,7 +5257,7 @@ async function main(): Promise<void> {
         updateQuickGraphics()
       } else if (tab === 'Settings') {
         drawSettingsTabContent()
-      } else if (tab === 'Runtimes') renderPane()
+      } else if (tab === 'Runtimes' || tab === 'System') renderPane()
       updateChrome()
       const meta = el('topbar-meta')
       if (meta && tab === 'Play') meta.textContent = getTopbarSubtitle()
