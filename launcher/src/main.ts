@@ -2309,12 +2309,24 @@ function drawSettingsTabContent(): void {
   const host = el('settings-content')
   if (!host) return
 
-  // Update underline tabs active state
+  // Keep the category rail and its accessible tab state in sync.
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-settings-tab]')) {
     const active = btn.dataset.settingsTab === settingsTab
     btn.setAttribute('aria-selected', String(active))
     btn.tabIndex = active ? 0 : -1
     if (active) host.setAttribute('aria-labelledby', btn.id)
+  }
+  const categoryMeta: Record<SettingsTab, { title: string; description: string; index: string }> = {
+    graphics: { title: 'Graphics', description: 'Shape the image, display behavior and world detail.', index: '01 / VISUALS' },
+    upscaling: { title: 'Upscaling & Frame Generation', description: 'Balance image reconstruction, latency and frame pacing.', index: '02 / PERFORMANCE' },
+    keybinds: { title: 'Controls', description: 'Customize native actions and controller behavior.', index: '03 / INPUT' },
+    game: { title: 'Game & Paths', description: 'Manage game preferences, appearance and required directories.', index: '04 / ENVIRONMENT' },
+    advanced: { title: 'Advanced', description: 'Fine-grained engine options for experienced users.', index: '05 / ENGINE' },
+  }
+  const heading = el('settings-category-heading')
+  if (heading) {
+    const meta = categoryMeta[settingsTab]
+    heading.innerHTML = `<span class="eyebrow">${tx(meta.index)}</span><h1>${tx(meta.title)}</h1><p>${tx(meta.description)}</p>`
   }
 
   // Update Reset Tab button label/visibility
@@ -2502,24 +2514,54 @@ function drawSettingsTabContent(): void {
 }
 
 function renderSettings(): string {
+  const categoryHints: Record<SettingsTab, string> = {
+    graphics: 'Display, image quality and world detail',
+    upscaling: 'Upscaling technologies and generated frames',
+    keybinds: 'Keyboard, mouse and controller mappings',
+    game: 'Game preferences, appearance and file locations',
+    advanced: 'Engine tuning and experimental options',
+  }
   return `
-    <div class="settings-shell">
-      <div class="tabs-row">
-        <div class="underline-tabs" role="tablist" aria-label="${tx('Settings categories')}">
-          ${settingsTabs
-            .map(
-              item => `<button type="button" class="underline-tab" role="tab" id="category-${item.id}" aria-controls="settings-content" data-settings-tab="${item.id}" aria-selected="${settingsTab === item.id}">${esc(t(item.label))}</button>`,
-            )
-            .join('')}
+    <div class="settings-workspace">
+      <aside class="settings-category-rail">
+        <div class="settings-rail-heading">
+          <span class="eyebrow">${tx('CONFIGURATION')}</span>
+          <span class="settings-rail-caption">${tx('Choose a category')}</span>
         </div>
-        <div class="settings-header-right">
-          <span class="sync-pill" id="settings-sync-pill" role="status"><span class="dot ok"></span><span>${esc(t('Auto-saved'))}</span></span>
-          <button type="button" class="link-btn quiet" id="reset-tab-btn" data-action="reset-tab">
-            ${icons.revert}<span>${esc(t('Reset tab'))}</span>
-          </button>
+        <div class="settings-category-list" role="tablist" aria-label="${tx('Settings categories')}">
+          ${settingsTabs.map((item, index) => `
+            <button type="button" class="settings-nav-item" role="tab" id="category-${item.id}"
+              aria-controls="settings-content" data-settings-tab="${item.id}"
+              aria-selected="${settingsTab === item.id}" tabindex="${settingsTab === item.id ? 0 : -1}">
+              <span class="settings-nav-index">${String(index + 1).padStart(2, '0')}</span>
+              <span class="settings-nav-copy">
+                <span class="settings-nav-label">${esc(t(item.label))}</span>
+                <span class="settings-nav-hint">${tx(categoryHints[item.id])}</span>
+              </span>
+              <span class="settings-nav-arrow">${icons.arrowRight}</span>
+            </button>`).join('')}
         </div>
-      </div>
-      <div class="settings-content" id="settings-content" role="tabpanel"></div>
+        <div class="settings-rail-foot">
+          <span class="settings-rail-dot"></span>
+          <span>${tx('Changes save automatically')}</span>
+        </div>
+      </aside>
+      <section class="settings-main">
+        <div class="settings-toolbar">
+          <div class="settings-toolbar-copy">
+            <span class="eyebrow">${tx('OBSIDIAN CONTROL')}</span>
+            <span class="settings-toolbar-note">${tx('Fine-tune your experience')}</span>
+          </div>
+          <div class="settings-header-right">
+            <span class="sync-pill" id="settings-sync-pill" role="status"><span class="dot ok"></span><span>${esc(t('Auto-saved'))}</span></span>
+            <button type="button" class="link-btn quiet" id="reset-tab-btn" data-action="reset-tab">
+              ${icons.revert}<span>${esc(t('Reset tab'))}</span>
+            </button>
+          </div>
+        </div>
+        <div class="settings-category-heading" id="settings-category-heading"></div>
+        <div class="settings-content" id="settings-content" role="tabpanel"></div>
+      </section>
     </div>`
 }
 
