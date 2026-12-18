@@ -3235,7 +3235,7 @@ function renderUpdates(): string {
         <div class="updates-action-copy"><span class="dashboard-card-label">RELEASE MANAGEMENT</span><h3>${available ? 'A new version is ready' : 'Your update channel'}</h3><p>${available ? 'Review the release notes, then choose when to download and install.' : 'Check GitHub for the latest official OBSIDIAN release at any time.'}</p></div>
         <div class="updates-actions">
           <button type="button" class="btn" data-action="check-update"${updateChecking || updateInstalling ? ' disabled' : ''}>↻ <span>${updateChecking ? 'Checking…' : 'Check for updates'}</span></button>
-          ${available ? `<button type="button" class="btn primary" data-action="install-update"${busy ? ' disabled' : ''}><span>Update & Restart</span></button>` : ''}
+          ${available ? `<button type="button" class="btn primary" data-action="install-update"${busy ? ' disabled' : ''}><span>Update & Restart</span></button><button type="button" class="btn ghost" data-action="remind-update-later"${updateInstalling ? ' disabled' : ''}><span>Remind me later</span></button>` : ''}
           <button type="button" class="btn ghost" data-action="previous-versions"${updateInstalling ? ' disabled' : ''}><span>Previous versions</span></button>
         </div>
         ${available ? '<p class="updates-later-note">Not now? Choose “Remind me later” and OBSIDIAN will wait 24 hours before showing the update reminder again.</p>' : ''}
