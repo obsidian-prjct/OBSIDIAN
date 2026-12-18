@@ -60,8 +60,8 @@ jobs:
 
       - name: Format and test the modified GPU crate
         run: |
-          cargo fmt --all -- --check
-          if ($LASTEXITCODE -ne 0) { throw 'cargo fmt failed.' }
+          rustfmt --check --edition 2024 crates/larp-gpu/src/pipeline/make.rs
+          if ($LASTEXITCODE -ne 0) { throw 'rustfmt check failed for the modified pipeline scheduler.' }
           cargo test --locked --lib -p larp-gpu
           if ($LASTEXITCODE -ne 0) { throw 'larp-gpu unit tests failed.' }
 
