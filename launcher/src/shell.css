@@ -2502,3 +2502,334 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   background: rgba(216, 199, 255, .13);
   content: "";
 }
+
+
+/* Guided Setup experience */
+.setup-wizard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding-bottom: 16px;
+}
+
+.setup-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 8px 0 6px;
+}
+
+.setup-hero .dashboard-heading {
+  margin-top: 8px;
+}
+
+.setup-overall-status {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border: 1px solid rgba(177, 138, 255, .2);
+  border-radius: 14px;
+  background: rgba(37, 26, 56, .55);
+  backdrop-filter: blur(14px);
+}
+
+.setup-overall-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: rgba(137, 87, 229, .18);
+  color: #d8c7ff;
+}
+
+.setup-overall-mark svg {
+  width: 17px;
+  height: 17px;
+}
+
+.setup-overall-status strong,
+.setup-overall-status small {
+  display: block;
+}
+
+.setup-overall-status strong {
+  color: #f5efff;
+  font-size: 12px;
+}
+
+.setup-overall-status small {
+  margin-top: 3px;
+  color: rgba(216, 199, 255, .55);
+  font-size: 10px;
+}
+
+.setup-overall-status.is-complete {
+  border-color: rgba(158, 236, 184, .22);
+}
+
+.setup-overall-status.is-complete .setup-overall-mark {
+  color: #9eecb8;
+  background: rgba(75, 170, 112, .14);
+}
+
+.setup-progress {
+  padding: 0 2px 4px;
+}
+
+.setup-progress-track {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(216, 199, 255, .1);
+}
+
+.setup-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7040c4, #b18aff);
+  box-shadow: 0 0 16px rgba(137, 87, 229, .4);
+  transition: width 320ms ease;
+}
+
+.setup-progress-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  color: rgba(216, 199, 255, .48);
+  font-size: 9px;
+  letter-spacing: .12em;
+}
+
+.setup-progress-labels strong {
+  color: #d8c7ff;
+  font-size: 10px;
+}
+
+.setup-stage {
+  min-width: 0;
+  padding: 19px 20px;
+  border: 1px solid rgba(216, 199, 255, .12);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(37, 26, 56, .72), rgba(23, 17, 36, .76));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .035);
+  backdrop-filter: blur(16px) saturate(120%);
+}
+
+.setup-stage.is-current {
+  border-color: rgba(177, 138, 255, .34);
+  box-shadow: 0 0 0 1px rgba(137, 87, 229, .08), 0 14px 36px rgba(0, 0, 0, .15);
+}
+
+.setup-stage.is-complete .setup-stage-number {
+  color: #9eecb8;
+  border-color: rgba(158, 236, 184, .24);
+  background: rgba(75, 170, 112, .13);
+}
+
+.setup-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.setup-stage-number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(177, 138, 255, .22);
+  border-radius: 12px;
+  background: rgba(137, 87, 229, .13);
+  color: #d8c7ff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.setup-stage-number svg {
+  width: 17px;
+  height: 17px;
+}
+
+.setup-stage-head > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.setup-stage-head h3 {
+  margin: 4px 0 0;
+  color: #f5efff;
+  font-size: 16px;
+  font-weight: 760;
+}
+
+.setup-stage-head p {
+  margin: 4px 0 0;
+  color: rgba(216, 199, 255, .53);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.setup-stage-state {
+  flex: none;
+  color: rgba(216, 199, 255, .54);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .09em;
+}
+
+.setup-stage.is-current .setup-stage-state {
+  color: #b18aff;
+}
+
+.setup-stage.is-complete .setup-stage-state {
+  color: #9eecb8;
+}
+
+.setup-path-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin-top: 17px;
+}
+
+.setup-path-grid .setting-row {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(216, 199, 255, .08);
+  border-radius: 12px;
+  background: rgba(11, 9, 18, .24);
+}
+
+.setup-path-grid .setting-info {
+  min-width: 0;
+}
+
+.setup-path-grid .setting-label {
+  font-size: 11px;
+}
+
+.setup-path-grid .setting-desc {
+  overflow-wrap: anywhere;
+  font-size: 10px;
+}
+
+.setup-path-grid .setting-control-cell {
+  flex: none;
+}
+
+.setup-optional-paths,
+.setup-check-details {
+  margin-top: 14px;
+  border-top: 1px solid rgba(216, 199, 255, .1);
+}
+
+.setup-optional-paths summary,
+.setup-check-details summary {
+  padding: 13px 2px 2px;
+  color: rgba(216, 199, 255, .75);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  list-style-position: inside;
+}
+
+.setup-check-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 17px;
+}
+
+.setup-check-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: rgba(11, 9, 18, .35);
+}
+
+.setup-check-summary strong {
+  color: #f5efff;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.setup-check-summary span {
+  color: rgba(216, 199, 255, .55);
+  font-size: 10px;
+}
+
+.setup-stage-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 15px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(216, 199, 255, .09);
+}
+
+.setup-stage-actions > span {
+  color: rgba(216, 199, 255, .5);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.setup-check-list {
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(216, 199, 255, .08);
+  border-radius: 12px;
+}
+
+.setup-check-list .setup-row {
+  padding-inline: 13px;
+}
+
+.setup-migration-stage .runtimes-header-bar {
+  margin-top: 14px;
+}
+
+.setup-migration-stage .card {
+  margin-top: 10px;
+}
+
+@media (max-width: 760px) {
+  .setup-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .setup-path-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setup-stage-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 520px) {
+  .setup-stage {
+    padding: 15px 13px;
+  }
+  .setup-stage-head {
+    align-items: flex-start;
+  }
+  .setup-stage-state {
+    display: none;
+  }
+  .setup-check-summary {
+    gap: 5px;
+  }
+  .setup-check-summary > div {
+    padding: 10px;
+  }
+}
