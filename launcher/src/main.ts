@@ -2974,6 +2974,7 @@ function renderPane(): void {
   if (!canvas || !pane) return
 
   canvas.classList.toggle('is-console', tab === 'Console')
+  el('app-frame')?.classList.toggle('is-play-view', tab === 'Play')
   pane.setAttribute('aria-labelledby', 'tab-' + tab)
 
   switch (tab) {
@@ -4752,9 +4753,76 @@ async function syncWindowMaxState(): Promise<void> {
   }
 }
 
+const PLAY_BACKDROP_IMAGES = [
+  '/branding/gta6/1.jpg',
+  '/branding/gta6/2.png',
+  '/branding/gta6/3.jpg',
+  '/branding/gta6/4.png',
+  '/branding/gta6/5.png',
+  '/branding/gta6/6.png',
+  '/branding/gta6/7.png',
+  '/branding/gta6/8.png',
+]
+
+let playBackdropTimer: number | undefined
+
+function startPlayBackdrop(): void {
+  if (playBackdropTimer !== undefined) window.clearTimeout(playBackdropTimer)
+
+  const front = el<HTMLImageElement>('play-backdrop-a')
+  const back = el<HTMLImageElement>('play-backdrop-b')
+  if (!front || !back) return
+
+  const layers = [front, back]
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let activeLayer = 0
+  let activeImage = 0
+
+  layers[0].src = PLAY_BACKDROP_IMAGES[0]
+  layers[0].classList.add('is-visible')
+  layers[1].classList.remove('is-visible')
+  if (reducedMotion) return
+
+  const advance = (): void => {
+    const nextImage = (activeImage + 1) % PLAY_BACKDROP_IMAGES.length
+    const nextLayer = 1 - activeLayer
+    const incoming = layers[nextLayer]
+    let handled = false
+
+    const reveal = (): void => {
+      if (handled) return
+      handled = true
+      incoming.classList.add('is-visible')
+      layers[activeLayer].classList.remove('is-visible')
+      activeLayer = nextLayer
+      activeImage = nextImage
+      playBackdropTimer = window.setTimeout(advance, 12000)
+    }
+
+    incoming.onload = reveal
+    incoming.onerror = () => {
+      if (handled) return
+      handled = true
+      activeImage = nextImage
+      playBackdropTimer = window.setTimeout(advance, 1000)
+    }
+    incoming.src = PLAY_BACKDROP_IMAGES[nextImage]
+    if (incoming.complete && incoming.naturalWidth > 0) {
+      playBackdropTimer = window.setTimeout(reveal, 0)
+    }
+  }
+
+  playBackdropTimer = window.setTimeout(advance, 12000)
+}
+
 function mountShell(): void {
   app.innerHTML = `
     <div class="app-frame" id="app-frame">
+      <div class="play-backdrop" id="play-backdrop" aria-hidden="true">
+        <img class="play-backdrop-layer is-visible" id="play-backdrop-a" alt="" draggable="false">
+        <img class="play-backdrop-layer" id="play-backdrop-b" alt="" draggable="false">
+        <div class="play-backdrop-shade"></div>
+      </div>
       <div class="titlebar" data-tauri-drag-region>
         <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
           <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
@@ -4848,6 +4916,7 @@ function mountShell(): void {
     brandLogo.addEventListener('load', useLogo, { once: true })
     if (brandLogo.complete && brandLogo.naturalWidth > 0) useLogo()
   }
+  startPlayBackdrop()
 }
 
 async function changeLanguage(value: string): Promise<void> {
