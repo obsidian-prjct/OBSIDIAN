@@ -1890,3 +1890,155 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
 .wordmark.has-logo .wordmark-name {
   display: none;
 }
+
+
+/* GTA VI cinematic Play backdrop */
+.app-frame {
+  position: relative;
+  isolation: isolate;
+}
+
+.play-backdrop {
+  position: absolute;
+  z-index: 0;
+  inset: 36px 0 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms ease;
+  background: #0b0912;
+}
+
+.play-backdrop-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0;
+  filter: brightness(.68) saturate(.88);
+  transform: scale(1.015);
+  transition: opacity 3000ms ease;
+  will-change: opacity;
+}
+
+.play-backdrop-layer.is-visible {
+  opacity: 1;
+}
+
+.play-backdrop-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(11, 9, 18, .58), transparent 58%),
+    linear-gradient(0deg, rgba(11, 9, 18, .58), transparent 38%, rgba(11, 9, 18, .18)),
+    radial-gradient(ellipse at center, transparent 38%, rgba(11, 9, 18, .34) 100%);
+}
+
+.app-frame.is-play-view .play-backdrop {
+  opacity: 1;
+}
+
+.app-frame.is-play-view .shell,
+.app-frame.is-play-view .workspace,
+.app-frame.is-play-view .canvas,
+.app-frame.is-play-view .canvas-inner {
+  background: transparent;
+}
+
+.app-frame.is-play-view .rail {
+  background: rgba(11, 9, 18, .58);
+  border-inline-end: 1px solid rgba(216, 199, 255, .12);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+}
+
+.app-frame.is-play-view .titlebar,
+.app-frame.is-play-view .actionbar {
+  background: rgba(11, 9, 18, .48);
+  border-color: rgba(216, 199, 255, .12);
+  backdrop-filter: blur(20px) saturate(130%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+}
+
+.app-frame.is-play-view .page-title {
+  color: #f5efff;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, .42);
+}
+
+.app-frame.is-play-view .page-meta {
+  color: rgba(236, 226, 255, .72);
+}
+
+.app-frame.is-play-view .quick-card,
+.app-frame.is-play-view .facts-bar,
+.app-frame.is-play-view .live-panel,
+.app-frame.is-play-view .shader-drawer,
+.app-frame.is-play-view .callout {
+  border: 1px solid rgba(216, 199, 255, .18);
+  border-radius: 16px;
+  background: rgba(23, 17, 36, .58);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255, 255, 255, .08);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+}
+
+.app-frame.is-play-view .quick-card {
+  padding: 18px 20px;
+}
+
+.app-frame.is-play-view .quick-item,
+.app-frame.is-play-view .section-head {
+  border-color: rgba(216, 199, 255, .12);
+}
+
+.app-frame.is-play-view .quick-label,
+.app-frame.is-play-view .live-stat-val,
+.app-frame.is-play-view .fact-item {
+  color: #f5efff;
+}
+
+.app-frame.is-play-view .quick-hint,
+.app-frame.is-play-view .section-title,
+.app-frame.is-play-view .live-stat-label {
+  color: rgba(216, 199, 255, .68);
+}
+
+.app-frame.is-play-view .live-stat {
+  background: transparent;
+}
+
+.app-frame.is-play-view .live-stat:first-child {
+  background: rgba(137, 87, 229, .16);
+  box-shadow: inset 3px 0 0 #8957e5;
+}
+
+.app-frame.is-play-view .facts-bar {
+  padding: 12px 16px;
+}
+
+.app-frame.is-play-view .btn-launch {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid rgba(216, 199, 255, .38);
+  background: rgba(137, 87, 229, .36);
+  color: #fff;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .2);
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+}
+
+.app-frame.is-play-view .btn-launch:hover:not(:disabled) {
+  background: rgba(137, 87, 229, .56);
+  box-shadow: 0 10px 38px rgba(137, 87, 229, .24), inset 0 1px 0 rgba(255, 255, 255, .24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-backdrop,
+  .play-backdrop-layer {
+    transition: none !important;
+  }
+}
