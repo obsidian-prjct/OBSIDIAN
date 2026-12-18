@@ -2482,3 +2482,23 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
     transition: none !important;
   }
 }
+
+
+/* Dashboard pages own their editorial heading; avoid duplicating the shell title. */
+.app-frame.is-dashboard-view .page-head {
+  display: none;
+}
+
+/* Navigation hierarchy: primary views, configuration, then utility pages. */
+#tab-Setup {
+  margin-top: 16px;
+}
+
+#tab-Setup::before {
+  position: absolute;
+  inset-inline: 8px;
+  top: -9px;
+  height: 1px;
+  background: rgba(216, 199, 255, .13);
+  content: "";
+}
