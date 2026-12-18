@@ -3140,6 +3140,7 @@ function renderPane(): void {
 
   canvas.classList.toggle('is-console', tab === 'Console')
   el('app-frame')?.classList.toggle('is-play-view', tab === 'Play')
+  el('app-frame')?.classList.toggle('is-dashboard-view', tab === 'Performance' || tab === 'System')
   pane.setAttribute('aria-labelledby', 'tab-' + tab)
 
   switch (tab) {
