@@ -102,6 +102,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'Mods', label: 'Mods', icon: icons.mods },
   { id: 'Runtimes', label: 'Runtimes', icon: icons.runtimes },
   { id: 'Console', label: 'Console', icon: icons.console },
+  { id: 'Updates', label: 'Updates', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
 ]
 
 const TITLE_CASE: Values = {
@@ -155,6 +156,24 @@ let updateInstalling = false
 let updateRevision = 0
 let updateProgress: UpdateProgress | undefined
 let updateDismissed = false
+const UPDATE_SNOOZE_KEY = 'obsidian.updateSnoozeUntil'
+const UPDATE_SNOOZE_MS = 24 * 60 * 60 * 1000
+
+function isUpdateSnoozed(): boolean {
+  try {
+    const until = Number(localStorage.getItem(UPDATE_SNOOZE_KEY) || 0)
+    if (until > Date.now()) return true
+    if (until) localStorage.removeItem(UPDATE_SNOOZE_KEY)
+  } catch { /* Session-only fallback when storage is unavailable. */ }
+  return false
+}
+
+function snoozeUpdateReminder(): void {
+  updateDismissed = true
+  try { localStorage.setItem(UPDATE_SNOOZE_KEY, String(Date.now() + UPDATE_SNOOZE_MS)) }
+  catch { /* The update remains dismissed for this session. */ }
+  drawUpdateUi()
+}
 let packages: Package[] = []
 let runtimesChecked = false
 let runtimeRequest = 0
@@ -775,6 +794,8 @@ function getTopbarSubtitle(): string {
     }
     case 'Console':
       return t('{0} lines captured', logLines.length.toLocaleString(getLanguage()))
+    case 'Updates':
+      return updateChecking ? t('Checking GitHub Releases…') : updateInfo?.updateAvailable ? t('A new OBSIDIAN release is available.') : updateInfo ? t('OBSIDIAN is up to date.') : t('Release channel · GitHub')
   }
 }
 
@@ -846,6 +867,8 @@ function updateChrome(): void {
 
   const consoleDot = el('nav-dot-console')
   if (consoleDot) consoleDot.hidden = !process?.active
+  const updatesDot = el('nav-dot-updates')
+  if (updatesDot) updatesDot.hidden = !updateInfo?.updateAvailable
 
   const statusDot = el('rail-status-dot')
   const statusText = el('rail-status-text')
@@ -3173,6 +3196,53 @@ function renderSystem(): string {
     </div>`
 }
 
+
+function renderUpdates(): string {
+  const info = updateInfo
+  const current = info?.currentVersion ?? boot?.appVersion ?? '—'
+  const latest = info?.latestVersion ?? '—'
+  const available = !!info?.updateAvailable
+  const progress = updateProgress
+  const hasTotal = progress?.total != null && progress.total > 0
+  const pct = hasTotal ? Math.min(100, Math.round((progress!.bytes / progress!.total!) * 100)) : null
+  const progressDetail = progress?.stage === 'downloading'
+    ? hasTotal ? `${formatBytes(progress!.bytes)} / ${formatBytes(progress!.total!)} · ${pct}%` : formatBytes(progress.bytes)
+    : ''
+  const notes = info?.notes?.trim()
+    ? esc(info.notes.trim())
+    : info ? 'No release notes were provided for this release.' : 'Release notes will appear after the first GitHub check.'
+  const statusLabel = updateInstalling ? 'INSTALLATION IN PROGRESS' : updateChecking ? 'CHECKING RELEASE CHANNEL' : available ? 'UPDATE AVAILABLE' : info ? 'UP TO DATE' : 'NOT CHECKED'
+  const statusClass = updateInstalling || updateChecking ? 'is-live' : available ? 'is-update' : info ? 'is-ready' : ''
+  const busy = isBusyProcess() || runtimeBusy || modsBusy || !!setupBusy || updateInstalling
+  return `
+    <div class="dashboard-stack updates-stack">
+      <section class="dashboard-intro updates-intro">
+        <div><span class="dashboard-eyebrow">OBSIDIAN / RELEASE CHANNEL</span><h2 class="dashboard-heading">Updates</h2><p class="dashboard-description">Official launcher releases delivered directly from GitHub.</p></div>
+        <span class="dashboard-status ${statusClass}"><i></i>${statusLabel}</span>
+      </section>
+      <section class="updates-version-grid">
+        <article class="dashboard-card updates-version-card"><span class="dashboard-card-label">INSTALLED VERSION</span><strong class="updates-version-value">v${esc(current)}</strong><span class="dashboard-card-note">Currently running launcher build.</span></article>
+        <article class="dashboard-card updates-version-card ${available ? 'has-update' : ''}"><span class="dashboard-card-label">LATEST GITHUB RELEASE</span><strong class="updates-version-value">${latest === '—' ? '—' : 'v' + esc(latest)}</strong><span class="dashboard-card-note">${available ? 'A newer release is ready to install.' : info ? 'No newer stable release detected.' : 'Connect to GitHub to check the latest release.'}</span></article>
+      </section>
+      <section class="dashboard-card updates-actions-card">
+        <div class="updates-action-copy"><span class="dashboard-card-label">RELEASE MANAGEMENT</span><h3>${available ? 'A new version is ready' : 'Your update channel'}</h3><p>${available ? 'Review the release notes, then choose when to download and install.' : 'Check GitHub for the latest official OBSIDIAN release at any time.'}</p></div>
+        <div class="updates-actions">
+          <button type="button" class="btn" data-action="check-update"${updateChecking || updateInstalling ? ' disabled' : ''}>↻ <span>${updateChecking ? 'Checking…' : 'Check for updates'}</span></button>
+          ${available ? `<button type="button" class="btn primary" data-action="install-update"${busy ? ' disabled' : ''}><span>Update & Restart</span></button>` : ''}
+          <button type="button" class="btn ghost" data-action="previous-versions"${updateInstalling ? ' disabled' : ''}><span>Previous versions</span></button>
+        </div>
+        ${available ? '<p class="updates-later-note">Not now? Choose “Remind me later” and OBSIDIAN will wait 24 hours before showing the update reminder again.</p>' : ''}
+      </section>
+      ${updateInstalling ? `<section class="dashboard-card updates-progress-card"><div class="dashboard-section-head"><div><span class="dashboard-card-label">UPDATE PROGRESS</span><h3>${esc(progress?.message ? backendText(progress.message) : 'Preparing update…')}</h3></div><span class="dashboard-mini-tag">${pct == null ? 'IN PROGRESS' : pct + '%'}</span></div><div class="update-banner-track${pct == null ? ' indeterminate' : ''}"><div class="update-banner-fill" style="width:${pct ?? 35}%"></div></div>${progressDetail ? `<p class="dashboard-card-note">${esc(progressDetail)}</p>` : ''}</section>` : ''}
+      <section class="dashboard-card updates-notes-card">
+        <div class="dashboard-section-head"><div><span class="dashboard-card-label">CHANGELOG</span><h3>${esc(info?.releaseName || (info ? 'Latest release notes' : 'Release notes'))}</h3></div>${info?.releaseUrl ? `<a class="updates-release-link" href="${esc(info.releaseUrl)}" target="_blank" rel="noreferrer">View on GitHub ↗</a>` : ''}</div>
+        <div class="updates-notes-content">${notes}</div>
+        ${info?.assetSize ? `<p class="dashboard-card-note updates-integrity-note">Package size: ${formatBytes(info.assetSize)} · Installer verifies SHA-256 before applying files.</p>` : '<p class="dashboard-card-note updates-integrity-note">Downloads are verified by the native updater before installation.</p>'}
+      </section>
+      <section class="updates-footnote"><span class="dot ${info?.source === 'GitHub' ? 'ok' : 'hollow'}"></span><span>Release source: ${esc(info?.source || 'GitHub')}. Updates are checked against the official OBSIDIAN repository.</span></section>
+    </div>`
+}
+
 function updatePerformanceDashboard(): void {
   const fps = el('performance-fps')
   const frame = el('performance-frame-ms')
@@ -3239,6 +3309,9 @@ function renderPane(): void {
       pane.innerHTML = renderConsole()
       appendConsoleLines(logLines, true)
       wireConsoleScroll()
+      break
+    case 'Updates':
+      replaceContent(pane, renderUpdates())
       break
   }
 
@@ -4117,6 +4190,7 @@ function selectTab(next: Tab, focus = false): void {
     if (tab === 'Runtimes' && !runtimeBusy) void refreshRuntimes()
     if (tab === 'Setup') void refreshSetup()
     if (tab === 'Mods') void refreshMods()
+    if (tab === 'Updates' && !updateInfo && !updateChecking) void checkForUpdates(false)
   }
   if (focus) el('tab-' + next)?.focus()
 }
@@ -4368,8 +4442,8 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       await installUpdate()
       break
     case 'dismiss-update':
-      updateDismissed = true
-      drawUpdateUi()
+    case 'remind-update-later':
+      snoozeUpdateReminder()
       break
   }
 }
@@ -4460,7 +4534,7 @@ function drawUpdateUi(): void {
           <small>${tx('Installed v{0}{1} · Verified with SHA-256 from {2}', updateInfo.currentVersion, sizeText, updateInfo.source ?? 'GitHub')}</small>
         </div>
         <div class="update-banner-actions">
-          <button type="button" class="btn sm ghost" data-action="dismiss-update">${tx('Later')}</button>
+          <button type="button" class="btn sm ghost" data-action="remind-update-later">${tx('Remind me later')}</button>
           <button type="button" class="btn sm primary" data-action="install-update"${busy ? ' disabled' : ''}>
             <span>${tx('Update & Restart')}</span>
           </button>
@@ -4481,8 +4555,11 @@ async function checkForUpdates(manual: boolean): Promise<void> {
   try {
     const info = await invoke<UpdateInfo>('check_update')
     updateInfo = info
+    if (manual) {
+      try { localStorage.removeItem(UPDATE_SNOOZE_KEY) } catch { /* Ignore unavailable storage. */ }
+    }
     if (info.updateAvailable) {
-      updateDismissed = false
+      updateDismissed = !manual && isUpdateSnoozed()
     } else if (manual) {
       setNotice(t('OBSIDIAN v{0} is up to date.', info.currentVersion))
     }
@@ -4491,6 +4568,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
   } finally {
     updateChecking = false
     drawUpdateUi()
+    if (tab === 'Updates') renderPane()
   }
 }
 
@@ -5195,6 +5273,7 @@ function mountShell(): void {
                   ${item.id === 'Runtimes' ? '<span class="nav-pill" id="nav-badge-runtimes" hidden>0</span>' : ''}
                   ${item.id === 'Setup' ? '<span class="nav-pill" id="nav-badge-setup" hidden>0</span>' : ''}
                   ${item.id === 'Console' ? '<span class="dot live" id="nav-dot-console" hidden></span>' : ''}
+                  ${item.id === 'Updates' ? '<span class="dot live" id="nav-dot-updates" hidden></span>' : ''}
                 </span>
               </button>`,
             ).join('')}
@@ -5343,6 +5422,7 @@ async function main(): Promise<void> {
     listen<UpdateProgress>('update-progress', ({ payload }) => {
       updateProgress = payload
       drawUpdateUi()
+      if (tab === 'Updates') renderPane()
     }),
   ])
 
