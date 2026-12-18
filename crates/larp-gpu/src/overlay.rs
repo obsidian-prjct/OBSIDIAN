@@ -657,7 +657,7 @@ fn raster(panel: &Panel, look: Look) -> Picture {
             height: px(GLYPH_H * *big),
             text,
             colour: *colour,
-            bold: *big > 1,
+            bold: *big > 1 || text.starts_with("OBSIDIAN /"),
         }
     }).collect();
     if !font::draw_text(&mut pixels, width, height, &native_text) {
