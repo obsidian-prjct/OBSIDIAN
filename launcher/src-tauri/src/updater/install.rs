@@ -564,6 +564,7 @@ mod tests {
             ],
             launcher: Some(b"new launcher".to_vec()),
             launcher_name: Some("vodka-launcher.exe"),
+            paired_runtime: true,
         }
     }
 
@@ -639,7 +640,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let current = root.join("portable.exe");
-        let canonical = root.join(package.launcher_name.unwrap_or("obsidian-launcher.exe"));
+        let canonical = root.join(package().launcher_name.unwrap_or("obsidian-launcher.exe"));
         let core = root.join("vodka.exe");
         let shaders = root.join("shader-replace");
         fs::write(&current, b"portable").unwrap();

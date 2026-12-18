@@ -1,0 +1,125 @@
+name: OBSIDIAN performance test build
+
+on:
+  push:
+    branches:
+      - perf/pipeline-warmup-first-pass
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: obsidian-perf-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout exact tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        run: npm install --global pnpm@11.21.0
+
+      - name: Install pinned DirectX Shader Compiler
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/dxc_2026_11_26.zip'
+          $archive = Join-Path $env:RUNNER_TEMP 'dxc.zip'
+          $destination = Join-Path $env:RUNNER_TEMP 'dxc'
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $destination -Force
+          $dxc = Get-ChildItem -LiteralPath $destination -Filter dxc.exe -File -Recurse |
+            Where-Object { $_.FullName -match '[\\/]bin[\\/]x64[\\/]dxc\.exe$' } |
+            Select-Object -First 1
+          if (-not $dxc) { throw 'The pinned DXC archive did not contain bin/x64/dxc.exe.' }
+          $dxcDir = $dxc.Directory.FullName
+          Add-Content -Path $env:GITHUB_PATH -Value $dxcDir
+          "DXC=$($dxc.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & $dxc.FullName -help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'DXC failed to start.' }
+
+      - name: Test the modified GPU crate
+        run: |
+          cargo test --locked --lib -p larp-gpu
+          if ($LASTEXITCODE -ne 0) { throw 'larp-gpu unit tests failed.' }
+
+      - name: Build OBSIDIAN runtime
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $env:VODKA_BUILD_ID = "${{ github.sha }}".Substring(0, 12) + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
+          $env:RUSTFLAGS = '-C target-cpu=x86-64-v3'
+          Remove-Item Env:CARGO_ENCODED_RUSTFLAGS -ErrorAction SilentlyContinue
+          cargo build --release --locked -p larp --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime build failed.' }
+
+      - name: Build OBSIDIAN launcher
+        working-directory: launcher
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $env:COREPACK_ENABLE_AUTO_PIN = '0'
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'pnpm install failed.' }
+          pnpm run build
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher frontend build failed.' }
+          Set-Location src-tauri
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher build failed.' }
+
+      - name: Package portable test build
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-perf-test'
+          if (Test-Path $root) { Remove-Item $root -Recurse -Force }
+          New-Item -ItemType Directory -Path $root | Out-Null
+
+          $runtime = 'target/x86_64-pc-windows-msvc/release/obsidian.exe'
+          $launcher = 'launcher/src-tauri/target/release/obsidian-launcher.exe'
+          foreach ($file in @($runtime, $launcher, 'LICENSE', 'README.md', 'CHANGELOG.md')) {
+            if (-not (Test-Path $file -PathType Leaf)) { throw "Required build output is missing: $file" }
+            Copy-Item $file $root
+          }
+
+          $shaders = 'target/shader-replace'
+          if (-not (Test-Path $shaders -PathType Container)) { throw 'Compiled replacement shader directory is missing.' }
+          Copy-Item $shaders (Join-Path $root 'shader-replace') -Recurse
+
+          Copy-Item 'scripts/get-runtimes.ps1' $root
+          $zip = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-perf-test-win64.zip'
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path (Join-Path $root '*') -DestinationPath $zip -CompressionLevel Optimal
+
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          "$hash  OBSIDIAN-perf-test-win64.zip" | Set-Content (Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt') -Encoding ascii
+
+          "BUILD_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "BUILD_SUMS=$(Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Publish GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $short = "${{ github.sha }}".Substring(0, 12)
+          $tag = "obsidian-perf-${{ github.run_number }}-$short"
+          $title = "OBSIDIAN Performance Test Build ${{ github.run_number }}"
+          gh release create $tag $env:BUILD_ZIP $env:BUILD_SUMS --repo obsidian-prjct/OBSIDIAN --title $title --prerelease --target "${{ github.sha }}" --notes "Automated Windows x64 test build from commit ${{ github.sha }}. This is a pre-release for controlled performance testing, not a stable release."
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub pre-release publication failed.' }
