@@ -213,8 +213,16 @@ static SHARED: Mutex<Slabs<ID3D12Heap>> = Mutex::new(Slabs::new(&SHARED_COUNTS))
 static COPY_SLABS_ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
 fn bins_enabled() -> bool {
+    // Experimental allocator layout stays OFF unless explicitly enabled.
+    // The existing 16 MiB shared slab is the known-good default; smaller
+    // per-class heaps can increase heap creation frequency on mixed workloads.
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::perf_flags::env_bool(&ON, "LARP_COPY_SLAB_BINS", "producer and size-class copy slabs")
+    *ON.get_or_init(|| {
+        let on = std::env::var("LARP_COPY_SLAB_BINS")
+            .is_ok_and(|value| value.trim() == "1");
+        tracing::info!(on, "perf: experimental size-class copy slabs (LARP_COPY_SLAB_BINS)");
+        on
+    })
 }
 
 fn budget_gate_enabled() -> bool {
