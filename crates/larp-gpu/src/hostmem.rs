@@ -483,8 +483,12 @@ fn line(groups: Option<[[u64; 4]; 2]>, passed: bool, as_info: bool) {
             0 => String::new(),
             n => format!("; {n} objects not counted (they took no private data)"),
         },
-        crate::cardmem::line(&a, kept),
-        format!("; copy slabs GPU [{}], shared [{}]", slab_line(slabs[0]), slab_line(slabs[1]))
+        format!(
+            "{}; copy slabs GPU [{}], shared [{}]",
+            crate::cardmem::line(&a, kept),
+            slab_line(slabs[0]),
+            slab_line(slabs[1])
+        )
     );
     if as_info {
         tracing::info!("{msg}");
