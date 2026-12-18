@@ -3099,3 +3099,32 @@ html[dir="rtl"] .select-native[data-option="resolution"]:has(option:checked:not(
   .runtimes-stack .runtimes-header-bar { align-items: flex-start; }
   .console-workspace .console-toolbar { align-items: flex-start; }
 }
+
+
+/* Standalone Updates Center */
+.updates-stack { gap: 16px; }
+.updates-version-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.updates-version-card { min-height:132px; display:flex; flex-direction:column; justify-content:center; gap:9px; }
+.updates-version-value { display:block; color:var(--fg); font-family:var(--font-display); font-size:clamp(28px,4vw,42px); line-height:1.05; letter-spacing:-.045em; font-weight:760; overflow-wrap:anywhere; }
+.updates-version-card.has-update { border-color:color-mix(in srgb,var(--accent) 54%,var(--line)); }
+.updates-version-card.has-update .updates-version-value { color:var(--accent); }
+.updates-actions-card { display:flex; align-items:center; justify-content:space-between; gap:22px; flex-wrap:wrap; }
+.updates-action-copy { min-width:220px; flex:1 1 300px; }
+.updates-action-copy h3 { margin:7px 0 5px; font-size:17px; font-weight:720; }
+.updates-action-copy p { margin:0; color:var(--fg-subtle); font-size:13px; line-height:1.55; }
+.updates-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.updates-later-note { flex:1 0 100%; margin:-4px 0 0; color:var(--fg-subtle); font-size:12px; }
+.updates-notes-card { min-width:0; }
+.updates-release-link { color:var(--accent); font-size:12px; font-weight:650; text-decoration:none; white-space:nowrap; }
+.updates-release-link:hover { color:var(--fg); }
+.updates-notes-content { margin-top:16px; padding:16px; border:1px solid var(--glass-border); border-radius:14px; background:color-mix(in srgb,var(--surface) 64%,transparent); color:var(--fg); font-size:13px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere; max-height:420px; overflow:auto; }
+.updates-integrity-note { margin-top:12px; }
+.updates-footnote { display:flex; align-items:center; gap:9px; padding:2px 3px 8px; color:var(--fg-subtle); font-size:11.5px; }
+.updates-progress-card .update-banner-track { margin-top:14px; }
+@media (max-width:680px) {
+  .updates-version-grid { grid-template-columns:1fr; }
+  .updates-actions-card { align-items:stretch; }
+  .updates-actions { width:100%; }
+  .updates-actions .btn { flex:1 1 100%; }
+  .updates-notes-content { max-height:340px; padding:12px; }
+}
