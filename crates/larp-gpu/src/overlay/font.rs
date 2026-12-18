@@ -173,3 +173,143 @@ pub(crate) fn glyph(c: char) -> [[bool; 2 * WIDTH]; 2 * HEIGHT] {
     }
     out
 }
+
+
+/// A run of overlay text rendered with the host's UI typeface.
+pub(crate) struct Text<'a> {
+    pub(crate) x: u32,
+    pub(crate) y: u32,
+    pub(crate) height: u32,
+    pub(crate) text: &'a str,
+    pub(crate) colour: [u8; 3],
+    pub(crate) bold: bool,
+}
+
+/// Draws text with Segoe UI (or the system sans-serif fallback) into the
+/// overlay's RGB surface. GDI renders into a temporary top-down DIB so the
+/// HUD gets antialiased glyphs instead of the old hard-edged pixel font.
+pub(crate) fn draw_text(
+    pixels: &mut [[u8; 3]],
+    width: u32,
+    height: u32,
+    runs: &[Text<'_>],
+) -> bool {
+    use std::{ffi::c_void, ptr, slice};
+    use windows_sys::Win32::Graphics::Gdi::{
+        ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC,
+        CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DeleteDC, DeleteObject,
+        DIB_RGB_COLORS, FW_BOLD, FW_NORMAL, HDC, HGDIOBJ, RGBQUAD, SelectObject, SetBkMode,
+        SetTextColor, TextOutW, TRANSPARENT,
+    };
+
+    if width == 0 || height == 0 || pixels.len() != width as usize * height as usize {
+        return false;
+    }
+
+    let info = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: width as i32,
+            biHeight: -(height as i32),
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB,
+            biSizeImage: width.saturating_mul(height).saturating_mul(4),
+            ..Default::default()
+        },
+        bmiColors: [RGBQUAD::default()],
+    };
+
+    // SAFETY: the DC and DIB are created and released within this call. The
+    // top-down 32-bit DIB owns the pixel pointer until its bitmap is deleted.
+    unsafe {
+        let dc: HDC = CreateCompatibleDC(ptr::null_mut());
+        if dc.is_null() {
+            return false;
+        }
+        let mut bits: *mut c_void = ptr::null_mut();
+        let bitmap = CreateDIBSection(
+            dc,
+            &raw const info,
+            DIB_RGB_COLORS,
+            &raw mut bits,
+            ptr::null_mut(),
+            0,
+        );
+        if bitmap.is_null() || bits.is_null() {
+            if !bitmap.is_null() {
+                DeleteObject(bitmap as HGDIOBJ);
+            }
+            DeleteDC(dc);
+            return false;
+        }
+
+        let old_bitmap = SelectObject(dc, bitmap as HGDIOBJ);
+        let face: Vec<u16> = "Segoe UI".encode_utf16().chain([0]).collect();
+        let mut ok = true;
+
+        for run in runs {
+            if run.text.is_empty() {
+                continue;
+            }
+            ptr::write_bytes(bits, 0, pixels.len() * 4);
+            let font = CreateFontW(
+                -(run.height.max(10) as i32),
+                0,
+                0,
+                0,
+                if run.bold { FW_BOLD } else { FW_NORMAL },
+                0,
+                0,
+                0,
+                DEFAULT_CHARSET,
+                0,
+                0,
+                ANTIALIASED_QUALITY,
+                0,
+                face.as_ptr(),
+            );
+            if font.is_null() {
+                ok = false;
+                break;
+            }
+            let old_font = SelectObject(dc, font as HGDIOBJ);
+            SetBkMode(dc, TRANSPARENT);
+            SetTextColor(dc, 0x00FF_FFFF);
+            let wide: Vec<u16> = run.text.encode_utf16().collect();
+            let written = TextOutW(
+                dc,
+                run.x as i32,
+                run.y as i32,
+                wide.as_ptr(),
+                wide.len().min(i32::MAX as usize) as i32,
+            );
+            SelectObject(dc, old_font);
+            DeleteObject(font as HGDIOBJ);
+            if written == 0 {
+                ok = false;
+                break;
+            }
+
+            let source = slice::from_raw_parts(bits.cast::<u8>(), pixels.len() * 4);
+            for (index, bgra) in source.chunks_exact(4).enumerate() {
+                let coverage = bgra[0].max(bgra[1]).max(bgra[2]);
+                if coverage == 0 {
+                    continue;
+                }
+                let alpha = f32::from(coverage) / 255.0;
+                let under = pixels[index];
+                pixels[index] = std::array::from_fn(|channel| {
+                    (f32::from(under[channel])
+                        + (f32::from(run.colour[channel]) - f32::from(under[channel])) * alpha)
+                        .round() as u8
+                });
+            }
+        }
+
+        SelectObject(dc, old_bitmap);
+        DeleteObject(bitmap as HGDIOBJ);
+        DeleteDC(dc);
+        ok
+    }
+}
