@@ -1634,15 +1634,23 @@ fn progress() {
     }
 }
 
-/// The progress panel: the count, and a bar under it.
+/// The progress panel: a compact OBSIDIAN preparation card with a
+/// distinct title, live compile count, percentage and violet progress track.
 fn progress_panel(made: u64, of: u64) -> crate::overlay::Panel {
     use crate::overlay::{Band, Panel, Row, Span, Tone};
-    const COLUMNS: u16 = 40;
-    let count = format!("{made} / {of}");
-    let filled = if of == 0 { u16::MAX } else { (made * u64::from(u16::MAX) / of) as u16 };
+    const COLUMNS: u16 = 48;
+    let percent = if of == 0 { 100 } else { (made.saturating_mul(100) / of).min(100) };
+    let count = format!("{made}/{of}  {percent:>3}%");
+    let filled = if of == 0 { u16::MAX } else { (made.saturating_mul(u64::from(u16::MAX)) / of) as u16 };
     Panel {
         columns: COLUMNS,
         rows: vec![
+            Row {
+                band: Band::Title,
+                spans: vec![
+                    Span { column: 0, text: "OBSIDIAN / PIPELINE PREPARATION".into(), tone: Tone::Heading },
+                ],
+            },
             Row {
                 band: Band::Plain,
                 spans: vec![
@@ -1651,7 +1659,7 @@ fn progress_panel(made: u64, of: u64) -> crate::overlay::Panel {
                 ],
             },
             Row {
-                band: Band::Meter { parts: vec![(filled, crate::overlay::accent_rgb())], mark: None, thick: 4 },
+                band: Band::Meter { parts: vec![(filled, crate::overlay::accent_rgb())], mark: None, thick: 5 },
                 spans: Vec::new(),
             },
         ],
