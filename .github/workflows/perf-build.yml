@@ -1,5 +1,5 @@
 name: OBSIDIAN performance test build
-run-name: OBSIDIAN TEST 0.0.0.3 | ${{ github.sha }}
+run-name: OBSIDIAN 0.0.0.31 | ${{ github.sha }}
 
 on:
   push:
@@ -90,7 +90,7 @@ jobs:
       - name: Build OBSIDIAN runtime
         run: |
           $ErrorActionPreference = 'Continue'
-          $env:OBSIDIAN_BUILD_ID = 'TEST-0.0.0.3-' + "${{ github.sha }}".Substring(0, 12) + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
+          $env:OBSIDIAN_BUILD_ID = '0.0.0.31-' + "${{ github.sha }}".Substring(0, 12) + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
           $env:RUSTFLAGS = '-C target-cpu=x86-64-v3'
           Remove-Item Env:CARGO_ENCODED_RUSTFLAGS -ErrorAction SilentlyContinue
           cargo build --release --locked -p larp --target x86_64-pc-windows-msvc
@@ -112,7 +112,7 @@ jobs:
       - name: Package portable test build
         run: |
           $ErrorActionPreference = 'Stop'
-          $root = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-TEST-0.0.0.3'
+          $root = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-0.0.0.31'
           if (Test-Path $root) { Remove-Item $root -Recurse -Force }
           New-Item -ItemType Directory -Path $root | Out-Null
 
@@ -129,13 +129,13 @@ jobs:
 
           Copy-Item 'scripts/get-runtimes.ps1' $root
           @(
-            'OBSIDIAN TEST 0.0.0.3',
+            'OBSIDIAN 0.0.0.31',
             "Commit: ${{ github.sha }}",
             'Experiment: OBSIDIAN floating HUD redesign; baseline allocator retained; no performance-path changes.',
             'Purpose: verify violet HUD and pipeline styling, floating-card spacing, and visual clarity.'
           ) | Set-Content (Join-Path $root 'TEST-BUILD.txt') -Encoding utf8
 
-          $zip = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-TEST-0.0.0.3-win64.zip'
+          $zip = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-0.0.0.31-win64.zip'
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Compress-Archive -Path (Join-Path $root '*') -DestinationPath $zip -CompressionLevel Optimal
 
@@ -167,11 +167,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload TEST 0.0.0.3 artifact
+      - name: Upload TEST 0.0.0.31 artifact
         if: github.ref == 'refs/heads/perf/test-0.0.0.2-floating-overlay'
         uses: actions/upload-artifact@v4
         with:
-          name: OBSIDIAN-TEST-0.0.0.3-win64
+          name: OBSIDIAN-0.0.0.31-win64
           path: |
             ${{ env.BUILD_ZIP }}
             ${{ env.BUILD_SUMS }}
@@ -188,6 +188,16 @@ jobs:
             ${{ env.BUILD_SUMS }}
           if-no-files-found: error
           retention-days: 30
+      - name: Publish OBSIDIAN 0.0.0.31 pre-release
+        if: github.ref == 'refs/heads/feat/native-obsidian-identity-dynamic-island'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'obsidian-0.0.0.31'
+          $title = 'OBSIDIAN 0.0.0.31'
+          gh release create $tag $env:BUILD_ZIP $env:BUILD_SUMS --repo obsidian-prjct/OBSIDIAN --title $title --prerelease --target "${{ github.sha }}" --notes "OBSIDIAN 0.0.0.31 Windows x64 pre-release. Built from commit ${{ github.sha }}. Includes the three-state F9 sidebar, fixed pipeline HUD, and Charlos font integration. Pre-release for testing."
+          if ($LASTEXITCODE -ne 0) { throw 'OBSIDIAN 0.0.0.31 pre-release publication failed.' }
+
       - name: Publish GitHub pre-release
         if: github.ref == 'refs/heads/perf/pipeline-warmup-first-pass'
         env:
