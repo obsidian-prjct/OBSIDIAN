@@ -173,9 +173,9 @@ pub(crate) fn hide_corner() {
     take_away(Place::Corner);
 }
 
-/// F9 size relative to the monitor's text scale. At 96 DPI, 50% of the
-/// normal 0.75 scale would be below the renderer's 0.5 glyph scale floor.
-static PANEL_PERCENT: AtomicU32 = AtomicU32::new(100);
+/// F9 size relative to the monitor's text scale. The default is reduced
+/// slightly so the expanded performance panel stays out of the game's way.
+static PANEL_PERCENT: AtomicU32 = AtomicU32::new(85);
 
 /// Resize the F9 panel on its next drawing, within 75% to 200%.
 pub fn ask_panel_scale(percent: u32) {
@@ -278,15 +278,13 @@ fn update_pipeline_overlay() {
     } else {
         "--".to_owned()
     };
+    // One immutable visual mode: title and percentage only. No progress
+    // meter, bar, expanded variant, or pointer-driven presentation.
     let panel = Panel {
-        columns: 22,
+        columns: 12,
         rows: vec![
             Row { band: Band::Title, spans: vec![Span { column: 0, text: "PIPELINES".into(), tone: Tone::Value }] },
             Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Value }] },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{done}/{total} processed"), tone: Tone::Text }] },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{making} active"), tone: Tone::Value }] },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{} queued", waiting.saturating_sub(making)), tone: Tone::Text }] },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("ETA {eta}"), tone: Tone::Value }] },
         ],
     };
     let changed = state.panel.as_ref() != Some(&panel);
