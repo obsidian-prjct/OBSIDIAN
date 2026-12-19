@@ -209,7 +209,7 @@ struct PipelineOverlayState {
     last_at: Option<std::time::Instant>,
     last_done: u64,
     rate: Option<f64>,
-    expanded: bool,
+    rate_samples: u8,
     panel: Option<Panel>,
     panel_at: Option<std::time::Instant>,
 }
@@ -219,7 +219,7 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     last_at: None,
     last_done: 0,
     rate: None,
-    expanded: false,
+    rate_samples: 0,
     panel: None,
     panel_at: None,
 });
@@ -237,8 +237,8 @@ fn pipeline_eta(seconds: f64) -> String {
 }
 
 /// Keep the pipeline HUD live while host PSOs are being loaded or compiled.
-/// Its compact hit target is independent from F9; only this HUD reacts to hover.
-fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
+/// It is a fixed, vertical status rail; it never reacts to mouse movement.
+fn update_pipeline_overlay() {
     let [made, loaded, making, waiting] = crate::pipeline::host_counts();
     if waiting == 0 {
         *PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner()) = PipelineOverlayState::default();
@@ -261,79 +261,37 @@ fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
         let delta = done.saturating_sub(state.last_done);
         if delta > 0 && elapsed > 0.0 {
             let instant_rate = delta as f64 / elapsed;
-            state.rate = Some(state.rate.map_or(instant_rate, |previous| previous * 0.65 + instant_rate * 0.35));
+            state.rate = Some(state.rate.map_or(instant_rate, |previous| previous * 0.85 + instant_rate * 0.15));
+            state.rate_samples = state.rate_samples.saturating_add(1);
         }
         state.last_at = Some(now);
         state.last_done = done;
     }
 
-    let compact_hover = cursor.is_some_and(|[x, y]| {
-        x >= 1.0 - 112.0 / width.max(1) as f32 && x <= 1.0
-            && y >= 0.0 && y <= 104.0 / height.max(1) as f32
-    });
-    let expanded_hover = cursor.is_some_and(|[x, y]| {
-        x >= 1.0 - 560.0 / width.max(1) as f32 && x <= 1.0
-            && y >= 0.0 && y <= 280.0 / height.max(1) as f32
-    });
-    let was_expanded = state.expanded;
-    state.expanded = if state.expanded { expanded_hover } else { compact_hover };
-    let mode_changed = was_expanded != state.expanded;
-
     let percent = (done as f64 * 100.0 / total as f64).round().clamp(0.0, 100.0) as u64;
     let rate = state.rate;
     let elapsed = state.started.map_or(0.0, |at| now.duration_since(at).as_secs_f64());
-    let eta = match rate.filter(|r| *r > 0.0) {
-        Some(rate) => pipeline_eta(waiting as f64 / rate),
-        None if elapsed < 3.0 => "Estimating…".into(),
-        None => "ETA unavailable".into(),
-    };
-
-    let panel = if state.expanded {
-        Panel {
-            columns: 36,
-            rows: vec![
-                Row { band: Band::Title, spans: vec![Span { column: 1, text: "OBSIDIAN / PIPELINES".into(), tone: Tone::Value }] },
-                Row { band: Band::Head, spans: vec![
-                    Span { column: 0, text: format!("{percent}%"), tone: Tone::Value },
-                    Span { column: 12, text: "COMPILED".into(), tone: Tone::Dim },
-                ] },
-                Row { band: Band::Plain, spans: vec![
-                    Span { column: 0, text: "Processed".into(), tone: Tone::Text },
-                    Span { column: 20, text: format!("{done} / {total}"), tone: Tone::Value },
-                ] },
-                Row { band: Band::Plain, spans: vec![
-                    Span { column: 0, text: "Active".into(), tone: Tone::Text },
-                    Span { column: 20, text: making.to_string(), tone: Tone::Value },
-                ] },
-                Row { band: Band::Plain, spans: vec![
-                    Span { column: 0, text: "Queued".into(), tone: Tone::Text },
-                    Span { column: 20, text: waiting.saturating_sub(making).to_string(), tone: Tone::Value },
-                ] },
-                Row { band: Band::Plain, spans: vec![
-                    Span { column: 0, text: "Throughput".into(), tone: Tone::Text },
-                    Span { column: 20, text: rate.map_or_else(|| "measuring…".into(), |r| format!("{r:.1}/s")), tone: Tone::Value },
-                ] },
-                Row { band: Band::Plain, spans: vec![
-                    Span { column: 0, text: "Estimated time".into(), tone: Tone::Text },
-                    Span { column: 20, text: eta, tone: Tone::Value },
-                ] },
-            ],
-        }
+    let eta = if state.rate_samples < 3 {
+        "--".to_owned()
+    } else if let Some(rate) = rate.filter(|r| *r > 0.0) {
+        pipeline_eta(waiting as f64 / rate)
     } else {
-        Panel {
-            columns: 4,
-            rows: vec![
-                Row {
-                    band: Band::Plain,
-                    spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Value }],
-                },
-                Row { band: Band::Plain, spans: Vec::new() },
-            ],
-        }
+        "--".to_owned()
+    };
+    let panel = Panel {
+        columns: 22,
+        rows: vec![
+            Row { band: Band::Title, spans: vec![Span { column: 0, text: "PIPELINES".into(), tone: Tone::Value }] },
+            Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Value }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{done}/{total} processed"), tone: Tone::Text }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{making} active"), tone: Tone::Value }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{} queued", waiting.saturating_sub(making)), tone: Tone::Text }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("ETA {eta}"), tone: Tone::Value }] },
+        ],
     };
     let changed = state.panel.as_ref() != Some(&panel);
     let redraw_due = state.panel_at.is_none_or(|at| now.duration_since(at).as_millis() >= 250);
-    let redraw = changed && (mode_changed || redraw_due);
+    let redraw = changed && redraw_due;
     if redraw {
         state.panel = Some(panel.clone());
         state.panel_at = Some(now);
@@ -1209,7 +1167,7 @@ mod copy {
         height: u32,
         cursor: Option<[f32; 2]>,
     ) -> Option<Vec<ID3D12Resource>> {
-        super::update_pipeline_overlay(cursor, width, height);
+        super::update_pipeline_overlay();
         let texel = texel(format)?;
         let buffers: Vec<ID3D12Resource> = PLACES
             .iter()
