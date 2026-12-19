@@ -725,7 +725,7 @@ fn when_text(when: When) -> (&'static str, Tone) {
 }
 
 fn title_bar(page: usize) -> Row {
-    let mut title = vec![span(1, "OBSIDIAN SETTINGS", Tone::Heading)];
+    let mut title = vec![span(1, "Settings", Tone::Heading)];
     let mut column = 9;
     for (i, name) in PAGE_NAMES.iter().enumerate() {
         let tone = if i == page { Tone::Value } else { Tone::Dim };
