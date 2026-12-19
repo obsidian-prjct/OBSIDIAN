@@ -207,36 +207,62 @@ pub(crate) fn shown() -> bool {
 struct PipelineOverlayState {
     panel: Option<Panel>,
     panel_at: Option<std::time::Instant>,
+    started_at: Option<std::time::Instant>,
+    started_done: u64,
 }
 
 static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverlayState {
     panel: None,
     panel_at: None,
+    started_at: None,
+    started_done: 0,
 });
 
-/// Keep one percentage-only pipeline HUD visible while host PSOs are pending.
-/// Its layout is invariant: no progress meter, expanded mode, or mouse input.
+/// A compact, fixed-layout pipeline HUD. ETA is based on observed completions;
+/// it stays in an estimating state until a meaningful rate is available.
 fn update_pipeline_overlay() {
-    let [made, loaded, _making, waiting] = crate::pipeline::host_counts();
-    if waiting == 0 {
+    let [made, loaded, making, waiting] = crate::pipeline::host_counts();
+    let now = std::time::Instant::now();
+    let done = made.saturating_add(loaded);
+    let pending = making.saturating_add(waiting);
+    if pending == 0 {
         *PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner()) = PipelineOverlayState::default();
         hide_top();
         return;
     }
 
-    let now = std::time::Instant::now();
-    let done = made.saturating_add(loaded);
-    let total = done.saturating_add(waiting).max(1);
+    let total = done.saturating_add(pending).max(1);
     let percent = (done as f64 * 100.0 / total as f64).round().clamp(0.0, 100.0) as u64;
+
+    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
+    if state.started_at.is_none() {
+        state.started_at = Some(now);
+        state.started_done = done;
+    }
+    let elapsed = now.duration_since(state.started_at.unwrap_or(now)).as_secs_f64();
+    let completed_since_start = done.saturating_sub(state.started_done);
+    let eta = if elapsed >= 1.0 && completed_since_start > 0 {
+        let rate = completed_since_start as f64 / elapsed;
+        let seconds = (pending as f64 / rate).ceil().clamp(1.0, 86_400.0) as u64;
+        if seconds >= 60 {
+            format!("~{}m {}s", seconds / 60, seconds % 60)
+        } else {
+            format!("~{seconds}s")
+        }
+    } else {
+        "Estimating…".to_owned()
+    };
+
     let panel = Panel {
-        columns: 12,
+        columns: 18,
         rows: vec![
             Row { band: Band::Title, spans: vec![Span { column: 0, text: "PIPELINES".into(), tone: Tone::Value }] },
-            Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Value }] },
+            Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY  {done} / {total}"), tone: Tone::Text }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("ETA  {eta}"), tone: Tone::Dim }] },
         ],
     };
 
-    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
     let changed = state.panel.as_ref() != Some(&panel);
     let redraw_due = state.panel_at.is_none_or(|at| now.duration_since(at).as_millis() >= 250);
     let redraw = changed && redraw_due;
@@ -723,7 +749,7 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 for (i, gauge) in gauges.iter().enumerate() {
                     let center_x = px(left + i as u32 * slot + slot / 2);
                     let center_y = px(y + rh / 2 - 2);
-                    let radius = px(25).max(5) as i32;
+                    let radius = px(29).max(5) as i32;
                     let thickness = px(5).max(2) as i32;
                     let inner = radius - thickness;
                     let progress = gauge.percent.map_or(0.0, |v| f32::from(v.min(100)) / 100.0);
@@ -736,7 +762,7 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                             let angle = ((dy as f32).atan2(dx as f32) + std::f32::consts::FRAC_PI_2)
                                 .rem_euclid(std::f32::consts::TAU);
                             let colour = if gauge.percent.is_some() && angle / std::f32::consts::TAU <= progress {
-                                tone(gauge.tone)
+                                OBSIDIAN_HIGHLIGHT
                             } else {
                                 p.border_strong
                             };
@@ -1039,6 +1065,11 @@ mod copy {
         let Output { width, height, panel_percent, .. } = output;
         let at = |percent| scale_for(dpi, client_height, height, percent);
         let mut look = Look::corner(at(panel_percent.unwrap_or(100)));
+        // The expanded F9 diagnostics panel is intentionally half-size in
+        // both dimensions; the compact rail and pipeline HUD keep their scale.
+        if panel_percent.is_some() && panel.columns >= 64 {
+            look.scale *= 0.5;
+        }
         let (w, h) = size(panel, &look);
         let fits = |look: Look| {
             look.px(w + 2 * CORNER_INSET) <= width && look.px(h + 2 * CORNER_INSET) <= height
