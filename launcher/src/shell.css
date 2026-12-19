@@ -41,6 +41,7 @@
 :root {
   --font-sans: "Carbon Block", Archivo, "Segoe UI", system-ui, sans-serif;
   --font-display: "Carbon Block", Archivo, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Carbon Block", "Cascadia Mono", Consolas, monospace;
   --r: 8px;
   --r-in: 6px;
   --radius-xs: var(--r-in);
