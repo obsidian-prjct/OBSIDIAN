@@ -81,7 +81,6 @@ pub struct Span {
     pub tone: Tone,
 }
 
-#[derive(Debug, Clone, PartialEq)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Gauge {
     pub label: String,
@@ -91,6 +90,7 @@ pub struct Gauge {
     pub tone: Tone,
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub struct Row {
     pub band: Band,
     pub spans: Vec<Span>,
