@@ -210,7 +210,6 @@ struct PipelineOverlayState {
     last_done: u64,
     rate: Option<f64>,
     rate_samples: u8,
-    expanded: bool,
     panel: Option<Panel>,
     panel_at: Option<std::time::Instant>,
 }
@@ -221,7 +220,6 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     last_done: 0,
     rate: None,
     rate_samples: 0,
-    expanded: false,
     panel: None,
     panel_at: None,
 });
@@ -240,7 +238,7 @@ fn pipeline_eta(seconds: f64) -> String {
 
 /// Keep the pipeline HUD live while host PSOs are being loaded or compiled.
 /// It is a fixed, vertical status rail; it never reacts to mouse movement.
-fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
+fn update_pipeline_overlay() {
     let [made, loaded, making, waiting] = crate::pipeline::host_counts();
     if waiting == 0 {
         *PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner()) = PipelineOverlayState::default();
@@ -270,20 +268,7 @@ fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
         state.last_done = done;
     }
 
-    // The compact status rail remains visible by default. Hovering its
-    // top-right hit area reveals the advanced throughput/details panel.
-    let compact_hover = cursor.is_some_and(|[x, y]| {
-        x >= 1.0 - 360.0 / width.max(1) as f32 && x <= 1.0
-            && y >= 0.0 && y <= 250.0 / height.max(1) as f32
-    });
-    let expanded_hover = cursor.is_some_and(|[x, y]| {
-        x >= 1.0 - 560.0 / width.max(1) as f32 && x <= 1.0
-            && y >= 0.0 && y <= 340.0 / height.max(1) as f32
-    });
-    let was_expanded = state.expanded;
-    state.expanded = if state.expanded { expanded_hover } else { compact_hover };
-    let mode_changed = was_expanded != state.expanded;
-
+    // A single fixed compact pipeline HUD; mouse position never affects it.
     let percent = (done as f64 * 100.0 / total as f64).round().clamp(0.0, 100.0) as u64;
     let rate = state.rate;
     let eta = if state.rate_samples < 3 {
@@ -293,49 +278,16 @@ fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
     } else {
         "--".to_owned()
     };
-    let panel = if state.expanded {
-        Panel {
-            columns: 36,
-            rows: vec![
-                Row { band: Band::Title, spans: vec![Span { column: 1, text: "OBSIDIAN / PIPELINES".into(), tone: Tone::Value }] },
-                Row { band: Band::Head, spans: vec![
-                    Span { column: 0, text: format!("{percent}%"), tone: Tone::Value },
-                    Span { column: 12, text: "COMPILED".into(), tone: Tone::Dim },
-                ] },
-                Row { band: Band::Plain, spans: vec![
-                    Span { column: 0, text: "Processed".into(), tone: Tone::Text },
-                    Span { column: 20, text: format!("{done} / {total}"), tone: Tone::Value },
-                ] },
-                Row { band: Band::Plain, spans: vec![
-                    Span { column: 0, text: "Active".into(), tone: Tone::Text },
-                    Span { column: 20, text: making.to_string(), tone: Tone::Value },
-                ] },
-                Row { band: Band::Plain, spans: vec![
-                    Span { column: 0, text: "Queued".into(), tone: Tone::Text },
-                    Span { column: 20, text: waiting.saturating_sub(making).to_string(), tone: Tone::Value },
-                ] },
-                Row { band: Band::Plain, spans: vec![
-                    Span { column: 0, text: "Throughput".into(), tone: Tone::Text },
-                    Span { column: 20, text: rate.map_or_else(|| "--".into(), |r| format!("{r:.1}/s")), tone: Tone::Value },
-                ] },
-                Row { band: Band::Plain, spans: vec![
-                    Span { column: 0, text: "Estimated time".into(), tone: Tone::Text },
-                    Span { column: 20, text: eta, tone: Tone::Value },
-                ] },
-            ],
-        }
-    } else {
-        Panel {
-            columns: 22,
-            rows: vec![
-                Row { band: Band::Title, spans: vec![Span { column: 0, text: "PIPELINES".into(), tone: Tone::Value }] },
-                Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Value }] },
-                Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{done}/{total} processed"), tone: Tone::Text }] },
-                Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{making} active"), tone: Tone::Value }] },
-                Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{} queued", waiting.saturating_sub(making)), tone: Tone::Text }] },
-                Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("ETA {eta}"), tone: Tone::Value }] },
-            ],
-        }
+    let panel = Panel {
+        columns: 22,
+        rows: vec![
+            Row { band: Band::Title, spans: vec![Span { column: 0, text: "PIPELINES".into(), tone: Tone::Value }] },
+            Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Value }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{done}/{total} processed"), tone: Tone::Text }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{making} active"), tone: Tone::Value }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("{} queued", waiting.saturating_sub(making)), tone: Tone::Text }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("ETA {eta}"), tone: Tone::Value }] },
+        ],
     };
     let changed = state.panel.as_ref() != Some(&panel);
     let redraw_due = state.panel_at.is_none_or(|at| now.duration_since(at).as_millis() >= 250);
@@ -1215,8 +1167,7 @@ mod copy {
         height: u32,
         cursor: Option<[f32; 2]>,
     ) -> Option<Vec<ID3D12Resource>> {
-        super::update_pipeline_overlay(cursor, width, height);
-        perf::update_hover(cursor, width, height);
+        super::update_pipeline_overlay();
         let texel = texel(format)?;
         let buffers: Vec<ID3D12Resource> = PLACES
             .iter()
