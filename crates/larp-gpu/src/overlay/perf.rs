@@ -38,6 +38,11 @@ impl Size {
     }
 }
 
+/// Whether F9 is showing the expanded performance panel.
+pub(crate) fn expanded() -> bool {
+    Size::of(toggles()) == Size::Full
+}
+
 /// Presses of F9 so far (`Size::of(TOGGLES)` cycles Off -> Simple -> Full -> Off);
 /// [`UNREAD`] until the environment was read.
 static TOGGLES: AtomicU32 = AtomicU32::new(UNREAD);
