@@ -193,8 +193,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = 'obsidian-0.0.0.31'
-          $title = 'OBSIDIAN 0.0.0.31'
+          $short = "${{ github.sha }}".Substring(0, 12)
+          $tag = "obsidian-0.0.0.31-$short"
+          $title = "OBSIDIAN 0.0.0.31 ($short)"
           gh release create $tag $env:BUILD_ZIP $env:BUILD_SUMS --repo obsidian-prjct/OBSIDIAN --title $title --prerelease --target "${{ github.sha }}" --notes "OBSIDIAN 0.0.0.31 Windows x64 pre-release. Built from commit ${{ github.sha }}. Includes the three-state F9 sidebar, fixed pipeline HUD, and Charlos font integration. Pre-release for testing."
           if ($LASTEXITCODE -ne 0) { throw 'OBSIDIAN 0.0.0.31 pre-release publication failed.' }
 
