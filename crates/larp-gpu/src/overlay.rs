@@ -1037,6 +1037,7 @@ mod copy {
         }
         let (x, y) = match place {
             Place::Middle => ((width - f.Width) / 2, (height - f.Height) / 2),
+            Place::Corner if perf::expanded() => (inset, inset),
             Place::Corner => ((width - f.Width) / 2, inset),
             Place::Top => ((width - f.Width) / 2, inset),
         };
