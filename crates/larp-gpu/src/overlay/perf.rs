@@ -20,7 +20,7 @@
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-/// The panel's size: off, simple (FPS, frame time, 1% low), or full.
+/// F9 visibility: off or the compact performance sidebar.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Size {
     Off = 0,
@@ -32,20 +32,41 @@ impl Size {
     pub fn of(n: u32) -> Size {
         match n % 3 {
             1 => Size::Simple,
-            2 => Size::Full,
             _ => Size::Off,
         }
     }
 }
 
-/// Whether F9 is showing the expanded performance panel.
+/// Whether the F9 sidebar is enabled and should be anchored to the left.
 pub(crate) fn expanded() -> bool {
-    Size::of(toggles()) == Size::Full
+    Size::of(toggles()) != Size::Off
 }
 
-/// Presses of F9 so far (`Size::of(TOGGLES)` cycles Off -> Simple -> Full -> Off);
+/// Whether the pointer is over the F9 sidebar, revealing its detailed view.
+fn details_expanded() -> bool {
+    HOVERED.load(Ordering::Acquire)
+}
+
+/// Update the F9 hover state from the normalized pointer position.
+pub(crate) fn update_hover(cursor: Option<[f32; 2]>, width: u32, height: u32) {
+    if Size::of(toggles()) == Size::Off {
+        HOVERED.store(false, Ordering::Release);
+        return;
+    }
+    let was_expanded = HOVERED.load(Ordering::Acquire);
+    let inside = cursor.is_some_and(|[x, y]| {
+        let max_width = if was_expanded { 520.0 } else { 430.0 };
+        let max_height = if was_expanded { 980.0 } else { 570.0 };
+        x >= 0.0 && x <= max_width / width.max(1) as f32
+            && y >= 0.0 && y <= max_height / height.max(1) as f32
+    });
+    HOVERED.store(inside, Ordering::Release);
+}
+
+/// F9 visibility state (0 = off, 1 = on);
 /// [`UNREAD`] until the environment was read.
 static TOGGLES: AtomicU32 = AtomicU32::new(UNREAD);
+static HOVERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 const UNREAD: u32 = u32::MAX;
 
 /// [`TOGGLES`], read from the environment the first time.
@@ -57,19 +78,21 @@ fn toggles() -> u32 {
     let start = match std::env::var("LARP_PERF_OVERLAY").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
         "" | "0" | "off" => Size::Off,
         "mini" | "small" | "simple" => Size::Simple,
-        _ => Size::Full,
+        _ => Size::Simple,
     };
     let _ = TOGGLES.compare_exchange(UNREAD, start as u32, Ordering::AcqRel, Ordering::Acquire);
     TOGGLES.load(Ordering::Acquire)
 }
 
-/// Cycles the performance overlay: Off -> Simple -> Full -> Off.
+/// Toggles the performance sidebar: Off <-> On.
 pub fn toggle() {
     toggles();
     // Under the sampler's lock, so that a panel being made as it is hidden
     // is not shown after.
     let mut held = sampler::lock();
-    let next = TOGGLES.fetch_add(1, Ordering::AcqRel).wrapping_add(1);
+    let next = if Size::of(TOGGLES.load(Ordering::Acquire)) == Size::Off { 1 } else { 0 };
+    TOGGLES.store(next, Ordering::Release);
+    HOVERED.store(false, Ordering::Release);
     match Size::of(next) {
         Size::Off => {
             *held = None;
@@ -77,8 +100,7 @@ pub fn toggle() {
             super::hide_corner();
         }
         Size::Simple | Size::Full => {
-            // Preserve collected frame history when switching Simple -> Full
-            // and force an immediate redraw on the next frame.
+            // Start the compact sidebar immediately; hover expands it.
             if let Some(s) = held.as_mut() {
                 s.switch_session(next);
             }
@@ -815,36 +837,43 @@ mod sampler {
                 value: vram.map_or("video memory".into(), |(used, budget)| format!("{:.1}/{:.1} GB", gb(used), gb(budget))),
                 tone: if vram.is_some_and(|(used, budget)| budget > 0 && used as f64 / budget as f64 >= 0.9) { Tone::Fixed } else { Tone::Value },
             });
-            rows.push(Row { band: Band::Gauges(gauges), spans: Vec::new() });
-            if Size::of(self.toggles) == Size::Simple {
-                // Compact, top-centred Dynamic Island: brand, FPS and frame time only.
-                let fps = if n > 0 {
-                    format!("{:.0}", (n as f32 * 1000.0 / sum).min(999.0))
-                } else {
-                    "--".to_owned()
-                };
-                let frame_time = if n > 0 { format!("{:.1} ms", sum / n as f32) } else { "-- ms".into() };
-                return Panel {
-                    columns: 32,
-                    rows: vec![
-                        Row {
-                            band: Band::Title,
-                            spans: vec![
-                                span(0, "OBSIDIAN", Tone::Rgb(super::super::OBSIDIAN_ACCENT)),
-                                span(22, "LIVE", Tone::Dim),
-                            ],
-                        },
-                        Row {
-                            band: Band::Head,
-                            spans: vec![
-                                span(0, fps, Tone::Rgb(super::super::OBSIDIAN_HIGHLIGHT)),
-                                span(7, "FPS", Tone::Dim),
-                                span(13, frame_time, Tone::Value),
-                            ],
-                        },
-                    ],
-                };
+            let fps = if n > 0 {
+                format!("{:.0}", (n as f32 * 1000.0 / sum).min(999.0))
+            } else {
+                "--".to_owned()
+            };
+            let frame_time = if n > 0 { format!("{:.1} ms", sum / n as f32) } else { "-- ms".into() };
+            let generated_fps = shown.map_or_else(|| "Off".to_owned(), |value| format!("{value:.0} FPS"));
+            let mut gauge_rows = Vec::with_capacity(gauges.len());
+            for gauge in gauges {
+                gauge_rows.push(Row { band: Band::Gauges(vec![gauge]), spans: Vec::new() });
             }
+
+            if !super::details_expanded() {
+                let mut compact = vec![
+                    Row {
+                        band: Band::Title,
+                        spans: vec![
+                            span(0, "OBSIDIAN / PERFORMANCE", Tone::Rgb(super::super::OBSIDIAN_ACCENT)),
+                            right("LIVE", Tone::Dim),
+                        ],
+                    },
+                    Row {
+                        band: Band::Head,
+                        spans: vec![
+                            span(0, fps, Tone::Rgb(super::super::OBSIDIAN_HIGHLIGHT)),
+                            span(7, "NATIVE FPS", Tone::Dim),
+                            right(frame_time, Tone::Value),
+                        ],
+                    },
+                    line("Generated FPS", generated_fps, Tone::Value),
+                ];
+                compact.extend(gauge_rows);
+                return Panel { columns: COLUMNS, rows: compact };
+            }
+
+            rows.extend(gauge_rows);
+            rows.push(line("Generated FPS", generated_fps, Tone::Value));
             // Recent FPS as a connected sparkline: dips below the recent
             // median are highlighted, and higher values rise on the graph.
             let rates: Vec<f32> = self.times.iter().map(|ms| 1000.0 / ms.max(0.1)).collect();
