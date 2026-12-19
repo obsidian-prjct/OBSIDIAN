@@ -479,9 +479,9 @@ fn open_cache_rejects_missing_or_relative_paths_without_creating_them() {
 }
 
 /// The build's identity (`build.rs`), kept in the executable as
-/// `obsidian-BUILD-ID:<id>;` for scripts/build-release.ps1 to check.
+/// `OBSIDIAN-BUILD-ID:<id>;` for scripts/build-release.ps1 to check.
 #[used]
-static BUILD_ID: &str = concat!("obsidian-BUILD-ID:", env!("obsidian_BUILD_ID"), ";");
+static BUILD_ID: &str = concat!("OBSIDIAN-BUILD-ID:", env!("OBSIDIAN_BUILD_ID"), ";");
 
 #[cfg(windows)]
 fn window_error_message(error: &str, runtime_available: bool) -> String {
