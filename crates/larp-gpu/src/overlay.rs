@@ -220,7 +220,7 @@ impl Look {
         Look { scale: scale as f32, margin: MARGIN, row: ROW_H, border: true }
     }
 
-    /// The corner HUD: compact, with enough breathing room for the new UI font.
+    /// The floating performance island: compact, with enough breathing room for the UI font.
     fn corner(scale: f32) -> Look {
         Look { scale, margin: 20, row: 26, border: true }
     }
@@ -659,10 +659,6 @@ fn raster(panel: &Panel, look: Look) -> Picture {
         }
         y += rh;
     }
-    if look.border {
-        let stripe = px(2).max(1);
-        fill(one, one, width.saturating_sub(one), (one + stripe).min(height), p.accent);
-    }
     let native_text: Vec<_> = texts.iter().map(|(column, top, big, text, colour)| {
         font::Text {
             x: px(look.margin + *column * CELL_W + *big),
@@ -863,7 +859,7 @@ mod copy {
         radius: u32,
     }
 
-    /// Between the corner's panel and the output's edges, before scaling.
+    /// Clear space around the floating island, before scaling.
     const CORNER_INSET: u32 = 28;
 
     /// Account for monitor DPI and stretching the back buffer into the
