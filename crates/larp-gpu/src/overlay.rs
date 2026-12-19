@@ -945,7 +945,7 @@ mod copy {
         };
         // SAFETY: the new mapped buffer holds pitch bytes for each row.
         unsafe { encode(picture, texel, data, pitch as usize) };
-        Some(Prepared { buffer, footprint, inset, radius: radius.min(picture.width.min(picture.height) / 2) })
+        Some(Prepared { buffer, footprint, inset, radius: radius.min(picture.width / 2).min(picture.height.saturating_sub(1) / 2) })
     }
 
     pub(super) fn prepare_corner(panel: &Panel, output: Output) -> Option<Prepared> {
@@ -1058,24 +1058,24 @@ mod copy {
         // its corners leave the game's pixels untouched (no alpha blend).
         if *radius > 0 {
             let r = *radius;
-            for row in 0..f.Height {
-                let edge = row.min(f.Height - 1 - row);
-                let inset_x = if edge >= r {
-                    0
-                } else {
-                    let dy = r.saturating_sub(edge) as f32;
-                    (r as f32 - (r as f32 * r as f32 - dy * dy).max(0.0).sqrt()).round() as u32
-                };
-                let left = inset_x.min(f.Width / 2);
-                let source = D3D12_BOX {
-                    left,
-                    top: row,
-                    front: 0,
-                    right: f.Width - left,
-                    bottom: row + 1,
-                    back: 1,
-                };
+            let inset_for = |edge: u32| {
+                let dy = r.saturating_sub(edge) as f32;
+                (r as f32 - (r as f32 * r as f32 - dy * dy).max(0.0).sqrt()).round() as u32
+            };
+            // Only the curved top and bottom need narrow copies. The entire
+            // middle is one copy, keeping the per-present command count low.
+            for row in 0..r {
+                let left = inset_for(row).min(f.Width / 2);
+                let source = D3D12_BOX { left, top: row, front: 0, right: f.Width - left, bottom: row + 1, back: 1 };
                 unsafe { list.CopyTextureRegion(&to, x + left, y + row, 0, &from, Some(&source as *const D3D12_BOX)) };
+            }
+            let middle = D3D12_BOX { left: 0, top: r, front: 0, right: f.Width, bottom: f.Height - r, back: 1 };
+            unsafe { list.CopyTextureRegion(&to, x, y + r, 0, &from, Some(&middle as *const D3D12_BOX)) };
+            for row in 0..r {
+                let source_row = f.Height - r + row;
+                let left = inset_for(r - 1 - row).min(f.Width / 2);
+                let source = D3D12_BOX { left, top: source_row, front: 0, right: f.Width - left, bottom: source_row + 1, back: 1 };
+                unsafe { list.CopyTextureRegion(&to, x + left, y + source_row, 0, &from, Some(&source as *const D3D12_BOX)) };
             }
         } else {
             unsafe { list.CopyTextureRegion(&to, x, y, 0, &from, None) };
