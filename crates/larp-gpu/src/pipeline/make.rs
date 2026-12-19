@@ -2106,7 +2106,7 @@ fn total_ram_gib() -> Option<u64> {
     memory_status().filter(|m| m.ull_total_phys > 0).map(|m| m.ull_total_phys >> 30)
 }
 
-// vodka-rdna 830c64b / 66a9a94 and VGLALALA/vodka-rdna #27. The breakable-glass
+// upstream D3D12 fork 830c64b / 66a9a94 and the upstream D3D12 fork #27. The breakable-glass
 // prepass crashes amdxc64 on RX 9000, but omitting it can cause black or
 // flickering car glass on RX 6000/7000. Offline and live PSOs share this gate.
 static GLASS_SAFE: AtomicBool = AtomicBool::new(false);
