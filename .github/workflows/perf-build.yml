@@ -1,4 +1,5 @@
 name: OBSIDIAN performance test build
+run-name: OBSIDIAN TEST 0.0.0.1 | ${{ github.sha }}
 
 on:
   push:
@@ -6,6 +7,7 @@ on:
       - perf/pipeline-warmup-first-pass
       - ui-redesign
       - perf/upstream-v0.7.7-audit
+      - perf/test-0.0.0.1-baseline-allocator
   workflow_dispatch:
 
 permissions:
@@ -68,7 +70,7 @@ jobs:
       - name: Build OBSIDIAN runtime
         run: |
           $ErrorActionPreference = 'Continue'
-          $env:VODKA_BUILD_ID = "${{ github.sha }}".Substring(0, 12) + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
+          $env:VODKA_BUILD_ID = 'TEST-0.0.0.1-' + "${{ github.sha }}".Substring(0, 12) + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
           $env:RUSTFLAGS = '-C target-cpu=x86-64-v3'
           Remove-Item Env:CARGO_ENCODED_RUSTFLAGS -ErrorAction SilentlyContinue
           cargo build --release --locked -p larp --target x86_64-pc-windows-msvc
@@ -90,7 +92,7 @@ jobs:
       - name: Package portable test build
         run: |
           $ErrorActionPreference = 'Stop'
-          $root = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-perf-test'
+          $root = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-TEST-0.0.0.1'
           if (Test-Path $root) { Remove-Item $root -Recurse -Force }
           New-Item -ItemType Directory -Path $root | Out-Null
 
@@ -106,12 +108,19 @@ jobs:
           Copy-Item $shaders (Join-Path $root 'shader-replace') -Recurse
 
           Copy-Item 'scripts/get-runtimes.ps1' $root
-          $zip = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-perf-test-win64.zip'
+          @(
+            'OBSIDIAN TEST 0.0.0.1',
+            "Commit: ${{ github.sha }}",
+            'Experiment: restore baseline owned-copy allocator; no size-class allocator or allocator telemetry.',
+            'Purpose: isolate allocator impact on runtime performance.'
+          ) | Set-Content (Join-Path $root 'TEST-BUILD.txt') -Encoding utf8
+
+          $zip = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-TEST-0.0.0.1-win64.zip'
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Compress-Archive -Path (Join-Path $root '*') -DestinationPath $zip -CompressionLevel Optimal
 
           $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
-          "$hash  OBSIDIAN-perf-test-win64.zip" | Set-Content (Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt') -Encoding ascii
+          "$hash  OBSIDIAN-TEST-0.0.0.1-win64.zip" | Set-Content (Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt') -Encoding ascii
 
           "BUILD_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "BUILD_SUMS=$(Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
@@ -132,6 +141,17 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: OBSIDIAN-upstream-v0.7.7-audit-win64
+          path: |
+            ${{ env.BUILD_ZIP }}
+            ${{ env.BUILD_SUMS }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload TEST 0.0.0.1 artifact
+        if: github.ref == 'refs/heads/perf/test-0.0.0.1-baseline-allocator'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OBSIDIAN-TEST-0.0.0.1-win64
           path: |
             ${{ env.BUILD_ZIP }}
             ${{ env.BUILD_SUMS }}
