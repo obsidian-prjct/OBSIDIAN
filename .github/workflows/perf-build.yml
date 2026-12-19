@@ -71,7 +71,7 @@ jobs:
       - name: Build OBSIDIAN runtime
         run: |
           $ErrorActionPreference = 'Continue'
-          $env:VODKA_BUILD_ID = 'TEST-0.0.0.2-' + "${{ github.sha }}".Substring(0, 12) + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
+          $env:OBSIDIAN_BUILD_ID = 'TEST-0.0.0.2-' + "${{ github.sha }}".Substring(0, 12) + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
           $env:RUSTFLAGS = '-C target-cpu=x86-64-v3'
           Remove-Item Env:CARGO_ENCODED_RUSTFLAGS -ErrorAction SilentlyContinue
           cargo build --release --locked -p larp --target x86_64-pc-windows-msvc
