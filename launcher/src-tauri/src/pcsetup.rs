@@ -486,7 +486,7 @@ fn check_nvprofile(facts: &Facts, exe: &Path, root: &Path) -> Option<Check> {
         .ok()?
         .code();
     Some(match code {
-        Some(0) => Check::new("nvprofile", title, Status::Ok, "The driver's shader heap is raised for vodka.exe (fewer 0x887A0005 device resets)."),
+        Some(0) => Check::new("nvprofile", title, Status::Ok, "The driver's shader heap is raised for obsidian.exe (fewer 0x887A0005 device resets)."),
         Some(2) => Check::new("nvprofile", title, Status::Warn, "The driver's shader heap is at its default 512 MB: 8 GB cards can hit 0x887A0005 device resets.")
             .fix("Apply NVIDIA profile", true, false),
         _ => Check::new("nvprofile", title, Status::Info, "Could not be checked."),
@@ -603,7 +603,7 @@ fn check_gpu_preference(facts: &Facts, exe: &Path) -> Option<Check> {
 }
 
 fn gpu_pref_check(value: Option<&str>) -> Check {
-    let title = "GPU used by vodka.exe";
+    let title = "GPU used by obsidian.exe";
     let Some(value) = value else {
         return Check::new("gpupref", title, Status::Info, "Could not be checked.");
     };
@@ -738,7 +738,7 @@ fn check_game_files(game_dir: &Path) -> Check {
 /// Summary of files inside `shader-replace/` compared against OBSIDIAN's own shipped list.
 #[derive(Debug, Default)]
 pub struct ShaderPackAudit {
-    pub vodka_files: usize,
+    pub obsidian_files: usize,
     release_files: usize,
     /// Shader files and pack markers that are not OBSIDIAN's (see [`release_shader_name`]).
     pub foreign_files: Vec<PathBuf>,
@@ -791,7 +791,7 @@ pub fn audit_shader_replace(dir: &Path) -> ShaderPackAudit {
             .is_some_and(|e| e.eq_ignore_ascii_case("hlsl"))
     }) {
         audit.is_source_tree = true;
-        audit.vodka_files = files.len();
+        audit.obsidian_files = files.len();
         return audit;
     }
     for path in files {
@@ -800,7 +800,7 @@ pub fn audit_shader_replace(dir: &Path) -> ShaderPackAudit {
         };
         let lower = name.to_ascii_lowercase();
         if SHIPPED_SHADERS.binary_search(&lower.as_str()).is_ok() {
-            audit.vodka_files += 1;
+            audit.obsidian_files += 1;
             if RELEASE_SHADERS.binary_search(&name).is_ok() {
                 audit.release_files += 1;
             }
@@ -825,7 +825,7 @@ fn check_shader_replace(config: &Config, root: &Path) -> Check {
             "shaders",
             title,
             Status::Bad,
-            "Missing shader-replace folder next to vodka.exe. Extract the full vodka-win64.zip archive (including shader-replace) into one folder.",
+            "Missing shader-replace folder next to obsidian.exe. Extract the full obsidian-win64.zip archive (including shader-replace) into one folder.",
         );
     };
     let audit = audit_shader_replace(&dir);
@@ -856,12 +856,12 @@ fn check_shader_replace(config: &Config, root: &Path) -> Check {
             false,
         );
     }
-    if audit.vodka_files == 0 && !audit.is_source_tree {
+    if audit.obsidian_files == 0 && !audit.is_source_tree {
         return Check::new(
             "shaders",
             title,
             Status::Bad,
-            "The shader-replace folder has no OBSIDIAN shader files. Re-extract shader-replace from vodka-win64.zip.",
+            "The shader-replace folder has no OBSIDIAN shader files. Re-extract shader-replace from obsidian-win64.zip.",
         );
     }
     if config.paths.shader_replace.as_os_str().is_empty()
@@ -884,7 +884,7 @@ fn check_shader_replace(config: &Config, root: &Path) -> Check {
         Status::Ok,
         format!(
             "Clean ({} OBSIDIAN shader files, no foreign shader packs).",
-            audit.vodka_files
+            audit.obsidian_files
         ),
     )
 }
@@ -1064,7 +1064,7 @@ pub fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
         }
         "gpupref" => {
             set_gpu_pref_high(exe).context("Windows refused the GPU preference.")?;
-            Ok("vodka.exe now runs on the High performance GPU.".into())
+            Ok("obsidian.exe now runs on the High performance GPU.".into())
         }
         "shaders" => {
             let dir = resolve_shader_replace_dir(config, root)
@@ -1538,25 +1538,25 @@ mod tests {
             save_layout::manifest("SARC0001", "", &["story"]),
         )
         .unwrap();
-        let vodka = temp.path().join("vodka");
-        let own = vodka.join(TITLE).join("saves").join("old");
+        let obsidian = temp.path().join("obsidian");
+        let own = obsidian.join(TITLE).join("saves").join("old");
         fs::create_dir_all(&own).unwrap();
 
         // Keep the test independent of any real saves under LOCALAPPDATA.
-        let found = collect_sources(&vodka, vec![(larp.clone(), "fixture".into())], None);
+        let found = collect_sources(&obsidian, vec![(larp.clone(), "fixture".into())], None);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].slots, 1);
 
-        let message = crate::save_import::import_saves(&larp, &vodka).unwrap();
+        let message = crate::save_import::import_saves(&larp, &obsidian).unwrap();
         assert!(message.contains("Imported 2"), "{message}");
         assert!(
-            vodka
+            obsidian
                 .join(TITLE)
                 .join("saves")
                 .join("0009000000000001")
                 .is_dir()
         );
-        let backups = fs::read_dir(vodka.join(TITLE))
+        let backups = fs::read_dir(obsidian.join(TITLE))
             .unwrap()
             .flatten()
             .filter(|e| e.file_name().to_string_lossy().starts_with("saves-backup-"))
@@ -1617,9 +1617,9 @@ mod tests {
         let dir = temp.path().join("shader-replace");
         fs::create_dir_all(&dir).unwrap();
         let shipped = SHIPPED_SHADERS[0];
-        fs::write(dir.join(shipped), b"vodka").unwrap();
+        fs::write(dir.join(shipped), b"obsidian").unwrap();
         let unrelated = [
-            "vodka.exe",
+            "obsidian.exe",
             "launcher-config.json",
             "readme.txt",
             "custom.dxil",
