@@ -1648,18 +1648,18 @@ fn progress_panel(made: u64, of: u64) -> crate::overlay::Panel {
             Row {
                 band: Band::Title,
                 spans: vec![
-                    Span { column: 0, text: "OBSIDIAN / PIPELINE PREPARATION".into(), tone: Tone::Value },
+                    Span { column: 0, text: "OBSIDIAN / PIPELINE PREPARATION".into(), tone: Tone::Rgb(crate::overlay::OBSIDIAN_ACCENT) },
                 ],
             },
             Row {
                 band: Band::Plain,
                 spans: vec![
-                    Span { column: 0, text: "Compiling pipelines".into(), tone: Tone::Dim },
-                    Span { column: COLUMNS - count.len() as u16, text: count, tone: Tone::Value },
+                    Span { column: 0, text: "Compiling pipelines".into(), tone: Tone::Rgb(crate::overlay::OBSIDIAN_MUTED) },
+                    Span { column: COLUMNS - count.len() as u16, text: count, tone: Tone::Rgb(crate::overlay::OBSIDIAN_HIGHLIGHT) },
                 ],
             },
             Row {
-                band: Band::Meter { parts: vec![(filled, crate::overlay::accent_rgb())], mark: None, thick: 5 },
+                band: Band::Meter { parts: vec![(filled, crate::overlay::OBSIDIAN_ACCENT)], mark: None, thick: 5 },
                 spans: Vec::new(),
             },
         ],
