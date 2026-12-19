@@ -817,12 +817,14 @@ mod sampler {
             });
             let generated_fps = shown.map_or_else(|| "Off".to_owned(), |value| format!("{value:.0} FPS"));
             if Size::of(self.toggles) == Size::Simple {
-                // Closed state: a slim, fixed rail with four small resource rings.
+                // Closed state: FPS is always visible above the four resource rings.
                 let rail = gauges.into_iter().map(|mut gauge| {
                     gauge.value.clear();
-                    gauge
-                }).map(|gauge| Row { band: Band::Gauges(vec![gauge]), spans: Vec::new() }).collect();
-                return Panel { columns: 12, rows: rail };
+                    Row { band: Band::Gauges(vec![gauge]), spans: Vec::new() }
+                }).collect();
+                let mut rail_rows = vec![Row { band: Band::Head, spans: head }];
+                rail_rows.extend(rail);
+                return Panel { columns: 16, rows: rail_rows };
             }
 
             // Open state: one full-width row of four gauges, plus FPS history
