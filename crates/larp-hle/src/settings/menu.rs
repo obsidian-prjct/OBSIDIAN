@@ -56,7 +56,7 @@ const CONTROLS_PAGE: usize = 6;
 const PAGE_COUNT: usize = 7;
 
 const PAGE_NAMES: [&str; PAGE_COUNT] = [
-    "Display", "Upscaling", "Graphics", "World", "Performance", "Advanced", "Controls",
+    "Display", "Upscale", "Graphics", "World", "Perf", "Advanced", "Controls",
 ];
 
 /// Put every existing option in exactly one understandable section. Anything
@@ -726,7 +726,7 @@ fn when_text(when: When) -> (&'static str, Tone) {
 
 fn title_bar(page: usize) -> Row {
     let mut title = vec![span(1, "OBSIDIAN SETTINGS", Tone::Heading)];
-    let mut column = 21;
+    let mut column = 9;
     for (i, name) in PAGE_NAMES.iter().enumerate() {
         let tone = if i == page { Tone::Value } else { Tone::Dim };
         let text = if i == page { format!("[{name}]") } else { format!(" {name} ") };
