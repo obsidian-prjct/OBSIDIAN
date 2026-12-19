@@ -195,6 +195,7 @@ pub(crate) fn draw_text(
     runs: &[Text<'_>],
 ) -> bool {
     use std::{ffi::c_void, ptr, slice};
+    use windows_sys::Win32::Graphics::Gdi::AddFontMemResourceEx;
     use windows_sys::Win32::Graphics::Gdi::{
         ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC,
         CreateDIBSection, CreateFontW, DEFAULT_CHARSET, DeleteDC, DeleteObject,
@@ -245,7 +246,20 @@ pub(crate) fn draw_text(
         }
 
         let old_bitmap = SelectObject(dc, bitmap as HGDIOBJ);
-        let face: Vec<u16> = "Segoe UI".encode_utf16().chain([0]).collect();
+        // Keep the private in-memory font resource alive for this process.
+        // This avoids requiring Carbon Block to be installed in Windows.
+        static CARBON_FONT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        let carbon_font = *CARBON_FONT.get_or_init(|| {
+            let bytes = include_bytes!("../../../../assets/fonts/CarbonBlock.ttf");
+            let mut count = 0u32;
+            // SAFETY: the embedded TTF bytes remain valid for the process lifetime.
+            let handle = unsafe {
+                AddFontMemResourceEx(bytes.as_ptr().cast(), bytes.len() as u32, ptr::null(), &mut count)
+            };
+            if handle.is_null() || count == 0 { 0 } else { handle as usize }
+        });
+        let face_name = if carbon_font != 0 { "Carbon Block" } else { "Segoe UI" };
+        let face: Vec<u16> = face_name.encode_utf16().chain([0]).collect();
         let mut fonts: Vec<(u32, bool, HFONT)> = Vec::new();
         let mut ok = true;
 
