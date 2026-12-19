@@ -815,12 +815,6 @@ mod sampler {
                 value: vram.map_or("video memory".into(), |(used, budget)| format!("{:.1}/{:.1} GB", gb(used), gb(budget))),
                 tone: if vram.is_some_and(|(used, budget)| budget > 0 && used as f64 / budget as f64 >= 0.9) { Tone::Fixed } else { Tone::Value },
             });
-            let fps = if n > 0 {
-                format!("{:.0}", (n as f32 * 1000.0 / sum).min(999.0))
-            } else {
-                "--".to_owned()
-            };
-            let frame_time = if n > 0 { format!("{:.1} ms", sum / n as f32) } else { "-- ms".into() };
             let generated_fps = shown.map_or_else(|| "Off".to_owned(), |value| format!("{value:.0} FPS"));
             if Size::of(self.toggles) == Size::Simple {
                 // Closed state: a slim, fixed rail with four small resource rings.
