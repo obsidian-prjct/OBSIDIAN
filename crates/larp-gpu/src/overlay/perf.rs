@@ -761,9 +761,9 @@ mod sampler {
                 // Compact, top-centred Dynamic Island layout: a quiet brand
                 // line above one aligned row of live performance metrics.
                 let fps = if n > 0 {
-                    format!("{:>3.0}", (n as f32 * 1000.0 / sum).min(999.0))
+                    format!("{:.0}", (n as f32 * 1000.0 / sum).min(999.0))
                 } else {
-                    " --".to_owned()
+                    "--".to_owned()
                 };
                 let frame_time = if n > 0 { format!("{:.1} ms", sum / n as f32) } else { "-- ms".into() };
                 let mut metrics = vec![
