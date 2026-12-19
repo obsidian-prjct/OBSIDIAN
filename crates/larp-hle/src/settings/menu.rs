@@ -9,7 +9,7 @@ mod fov;
 
 use std::time::{Duration, Instant};
 
-use larp_game::settings::{Page, Target, When};
+use larp_game::settings::{Target, When};
 use larp_gpu::overlay::{self, Band, Panel, Row, Span, Tone};
 
 use crate::modules::gameinput::mnk;
@@ -46,9 +46,54 @@ const ABOUT_ROWS: usize = 2;
 /// Rows of when its change takes effect.
 const EFFECT_ROWS: usize = 2;
 
-const PAGES: [Page; 2] = [Page::Picture, Page::Untested];
-const CONTROLS_PAGE: usize = 2;
-const PAGE_COUNT: usize = 3;
+const DISPLAY_PAGE: usize = 0;
+const UPSCALING_PAGE: usize = 1;
+const GRAPHICS_PAGE: usize = 2;
+const WORLD_PAGE: usize = 3;
+const PERFORMANCE_PAGE: usize = 4;
+const ADVANCED_PAGE: usize = 5;
+const CONTROLS_PAGE: usize = 6;
+const PAGE_COUNT: usize = 7;
+
+const PAGE_NAMES: [&str; PAGE_COUNT] = [
+    "Display", "Upscaling", "Graphics", "World", "Performance", "Advanced", "Controls",
+];
+
+/// Put every existing option in exactly one understandable section. Anything
+/// not explicitly classified as output, upscaling, world, performance or
+/// unverified advanced state remains visible under Graphics.
+fn category_page(key: &str) -> usize {
+    match key {
+        "resolution" | "display_mode" | "hdr" => DISPLAY_PAGE,
+        "upscaler" | "upscaler_mode" | "upscaler_sharpening" | "upscaler_sharpener"
+        | "ray_reconstruction" | "scaling_mode" | "taa" => UPSCALING_PAGE,
+        "frame_rate" | "sync_interval" | "panel_scale" | "reflex" | "frame_generation"
+        | "frame_generator" | "frame_warp" | "async_compute_enabled" | "transfer_queues_enabled"
+        | "max_tex_upgrades_per_frame" => PERFORMANCE_PAGE,
+        "draw_scale" | "crowd_density" | "traffic_density" | "grass_lod" | "lod_scale"
+        | "small_cull_threshold" | "texture_streaming_quality" | "decoration_resolution_shift"
+        | "hair_gpu_memory_budget" | "vehicle_lod_bias" | "vehicle_hd_count"
+        | "ped_max_texture_quality" | "ped_prop_max_texture_quality" | "tree_quality"
+        | "tree_tessellation_enabled" | "imposter_quality" | "vehicle_max_texture_quality"
+        | "weapon_max_texture_quality" => WORLD_PAGE,
+        "desired_fps" | "graphics_quality_preset" | "texture_quality" | "sharpen_intensity"
+        | "map_msaa" | "vrs_enabled" | "manual_mip_bias" => ADVANCED_PAGE,
+        key if key.starts_with("tex_lod_scale_") => WORLD_PAGE,
+        _ => GRAPHICS_PAGE,
+    }
+}
+
+fn category_about(page: usize) -> &'static str {
+    match page {
+        DISPLAY_PAGE => "Output, window mode and display capabilities.",
+        UPSCALING_PAGE => "Upscaling, reconstruction and image scaling technologies.",
+        GRAPHICS_PAGE => "Visual quality, lighting, effects and rendering detail.",
+        WORLD_PAGE => "World density, streaming, LOD and object detail.",
+        PERFORMANCE_PAGE => "Frame pacing, latency, frame generation and runtime load.",
+        ADVANCED_PAGE => "Advanced or unverified title settings; changes may not affect this host.",
+        _ => "Input, bindings and live control behaviour.",
+    }
+}
 
 const AIM_SENS_STEPS: &[f32] = &[
     0.0004, 0.0006, 0.0008, 0.0010, 0.0012, 0.0015, 0.0018, 0.0022, 0.0026, 0.0030, 0.0040, 0.0050,
@@ -136,7 +181,7 @@ pub(super) struct Menu {
 /// at the launch alone.
 fn on_page(s: &State, page: usize) -> Vec<usize> {
     (0..s.opts.len())
-        .filter(|&i| s.opts[i].def.page == PAGES[page] && !s.opts[i].def.at_launch() && !s.opts[i].def.ini_only())
+        .filter(|&i| category_page(s.opts[i].def.key) == page && !s.opts[i].def.at_launch() && !s.opts[i].def.ini_only())
         .collect()
 }
 
@@ -680,15 +725,11 @@ fn when_text(when: When) -> (&'static str, Tone) {
 }
 
 fn title_bar(page: usize) -> Row {
-    let mut title = vec![span(1, "Settings", Tone::Heading)];
-    let mut column = 42;
-    for (i, name) in ["Picture", "Untested", "Controls"].iter().enumerate() {
+    let mut title = vec![span(1, "OBSIDIAN SETTINGS", Tone::Heading)];
+    let mut column = 21;
+    for (i, name) in PAGE_NAMES.iter().enumerate() {
         let tone = if i == page { Tone::Value } else { Tone::Dim };
-        let text = if i == page {
-            format!("[{name}]")
-        } else {
-            format!(" {name} ")
-        };
+        let text = if i == page { format!("[{name}]") } else { format!(" {name} ") };
         let width = text.len() as u16 + 1;
         title.push(span(column, text, tone));
         column += width;
@@ -880,10 +921,7 @@ fn show(s: &mut State) {
     let top = s.menu.top[page];
     let mut rows = Vec::new();
     rows.push(title_bar(page));
-    let about_page = match PAGES[page] {
-        Page::Picture => "Read in the title's code.",
-        Page::Untested => "Read by the title; their effect on this host is not known.",
-    };
+    let about_page = category_about(page);
     rows.push(row(
         Band::Plain,
         vec![
@@ -1054,8 +1092,9 @@ mod tests {
                 let mut guard = state();
                 let s = guard.as_mut().unwrap();
                 s.live = true;
-                s.menu.page = 1;
-                let rows = on_page(s, 1);
+                let page = category_page("reflection_quality");
+                s.menu.page = page;
+                let rows = on_page(s, page);
                 let row = rows.iter()
                     .position(|&i| s.opts[i].def.key == "reflection_quality")
                     .unwrap();
