@@ -291,7 +291,7 @@ fn update_pipeline_overlay() {
     };
     let changed = state.panel.as_ref() != Some(&panel);
     let redraw_due = state.panel_at.is_none_or(|at| now.duration_since(at).as_millis() >= 250);
-    let redraw = changed && (mode_changed || redraw_due);
+    let redraw = changed && redraw_due;
     if redraw {
         state.panel = Some(panel.clone());
         state.panel_at = Some(now);
@@ -1165,7 +1165,7 @@ mod copy {
         format: DXGI_FORMAT,
         width: u32,
         height: u32,
-        cursor: Option<[f32; 2]>,
+        _cursor: Option<[f32; 2]>,
     ) -> Option<Vec<ID3D12Resource>> {
         super::update_pipeline_overlay();
         let texel = texel(format)?;
