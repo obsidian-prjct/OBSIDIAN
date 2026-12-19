@@ -454,10 +454,9 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     match (first, second) {
         (
             "obsidian.exe"
-            | "obsidian.exe"
             | "larp.exe"
             | "obsidian-launcher.exe"
-            | "obsidian-launcher.exe"
+            | "larp-launcher.exe"
             | "LICENSE"
             | "README.md"
             | "CHANGELOG.md",
