@@ -95,7 +95,7 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
     <section class="card module-card mods-native-card">
       <div class="module-section-heading"><div><span class="eyebrow">${esc(t('CORE EXTENSIONS'))}</span><h2>${esc(t('Native mods'))}</h2><p>${esc(t('Files discovered in your configured mod directories.'))}</p></div><span class="module-count">${nativeCount.toString().padStart(2, '0')}</span></div>
       ${row(t('Native mods'), { kind: 'native' }, !disabled, list.noMods ? 'LARP_NO_MODS=1' : '', list.noMods)}
-      ${native || `<p class="setting-desc">${esc(t('Select the game folder and vodka.exe.'))}</p>`}
+      ${native || `<p class="setting-desc">${esc(t('Select the game folder and obsidian.exe.'))}</p>`}
       ${list.mods.length === 0 ? `<p class="setting-desc">${esc(t('No native mods found.'))}</p>` : ''}
       <div class="mod-head mod-extra-folder">
         <div><strong>${esc(t('Extra mods folder'))}</strong>
