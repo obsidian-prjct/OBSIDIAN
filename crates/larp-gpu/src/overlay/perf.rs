@@ -817,37 +817,31 @@ mod sampler {
             });
             rows.push(Row { band: Band::Gauges(gauges), spans: Vec::new() });
             if Size::of(self.toggles) == Size::Simple {
-                // Compact, top-centred Dynamic Island layout: a quiet brand
-                // line above one aligned row of live performance metrics.
+                // Compact, top-centred Dynamic Island: brand, FPS and frame time only.
                 let fps = if n > 0 {
                     format!("{:.0}", (n as f32 * 1000.0 / sum).min(999.0))
                 } else {
                     "--".to_owned()
                 };
                 let frame_time = if n > 0 { format!("{:.1} ms", sum / n as f32) } else { "-- ms".into() };
-                let mut metrics = vec![
-                    span(0, fps, Tone::Rgb(super::super::OBSIDIAN_HIGHLIGHT)),
-                    span(7, "FPS", Tone::Dim),
-                    span(13, frame_time, Tone::Value),
-                ];
-                let [busy, _copied] = [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
-                if !busy.is_nan() {
-                    metrics.push(span(23, format!("GPU {:.0}%", busy), Tone::Value));
-                }
-                if let Some((_, pc, _)) = super::cpu_percent() {
-                    metrics.push(span(33, format!("CPU {:.0}%", pc), Tone::Value));
-                }
                 return Panel {
-                    columns: 44,
+                    columns: 32,
                     rows: vec![
                         Row {
                             band: Band::Title,
                             spans: vec![
                                 span(0, "OBSIDIAN", Tone::Rgb(super::super::OBSIDIAN_ACCENT)),
-                                span(27, "LIVE PERFORMANCE", Tone::Dim),
+                                span(22, "LIVE", Tone::Dim),
                             ],
                         },
-                        Row { band: Band::Head, spans: metrics },
+                        Row {
+                            band: Band::Head,
+                            spans: vec![
+                                span(0, fps, Tone::Rgb(super::super::OBSIDIAN_HIGHLIGHT)),
+                                span(7, "FPS", Tone::Dim),
+                                span(13, frame_time, Tone::Value),
+                            ],
+                        },
                     ],
                 };
             }
