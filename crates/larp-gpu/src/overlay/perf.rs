@@ -162,6 +162,25 @@ fn thread_sample_matches_the_process_id_and_stays_within_its_record() {
     assert!(process_threads(&buf, 43).is_empty());
 }
 
+/// Total physical RAM use (system-wide), not just this process's working set.
+fn ram_usage() -> Option<(f32, u64, u64)> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        // SAFETY: MEMORYSTATUSEX is initialized with its documented size before the query.
+        let mut status: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+        status.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 || status.ullTotalPhys == 0 {
+            return None;
+        }
+        let total = status.ullTotalPhys;
+        let used = total.saturating_sub(status.ullAvailPhys);
+        Some(((used as f64 * 100.0 / total as f64).clamp(0.0, 100.0) as f32, used, total))
+    }
+    #[cfg(not(windows))]
+    { None }
+}
+
 type CpuPercentages = (f32, f32, Option<f32>);
 
 /// CPU use over the last second or more: this process's and the whole PC's,
@@ -346,11 +365,11 @@ mod sampler {
 
     use super::super::{Band, CornerOutput, Panel, Place as OverlayPlace, Prepared, Row, Span, Tone, mark_shown, prepare_corner};
     use crate::hostmem::{Place, Pool};
-    use super::{BUSY, COPIED, Ordering, PRESENTS, Size, TOGGLES, toggles};
+    use super::{BUSY, COPIED, Gauge, Ordering, PRESENTS, Size, TOGGLES, toggles};
 
     /// The panel's width in characters. The graph has a bar for each three
     /// pixels of it before scaling ([`GRAPH`] frames).
-    const COLUMNS: u16 = 30;
+    const COLUMNS: u16 = 64;
     const GRAPH: usize = COLUMNS as usize * 4;
     /// How often the panel is made anew.
     const REFRESH: Duration = Duration::from_millis(250);
@@ -762,6 +781,42 @@ mod sampler {
             if let Some([rw, rh, ow, oh]) = crate::dlss::dispatch_sizes() {
                 rows.push(line("Render", format!("{rw}x{rh} > {ow}x{oh}"), Tone::Value));
             }
+            let cpu = super::cpu_percent();
+            let [busy, copied] = [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
+            let ram = super::ram_usage();
+            let memory_groups = crate::host::host().and_then(|h| h.video_memory_groups());
+            let mut gauges = Vec::with_capacity(4);
+            let cpu_percent = cpu.map(|(_, pc, _)| pc);
+            gauges.push(Gauge {
+                label: "CPU".into(),
+                percent: cpu_percent.map(|v| v.round().clamp(0.0, 100.0) as u8),
+                percent_text: cpu_percent.map_or("--".into(), |v| format!("{v:.0}%")),
+                value: cpu.map_or("system load".into(), |(own, pc, _)| format!("PC {pc:.0}% · app {own:.0}%")),
+                tone: if cpu_percent.is_some_and(|v| v >= 90.0) { Tone::Fixed } else { Tone::Value },
+            });
+            gauges.push(Gauge {
+                label: "GPU".into(),
+                percent: (!busy.is_nan()).then_some(busy.round().clamp(0.0, 100.0) as u8),
+                percent_text: if busy.is_nan() { "--".into() } else { format!("{busy:.0}%") },
+                value: if busy.is_nan() { "busy share".into() } else { format!("{busy:.0}% busy") },
+                tone: if busy >= 90.0 { Tone::Fixed } else { Tone::Value },
+            });
+            gauges.push(Gauge {
+                label: "RAM".into(),
+                percent: ram.map(|(pct, _, _)| pct.round().clamp(0.0, 100.0) as u8),
+                percent_text: ram.map_or("--".into(), |(pct, _, _)| format!("{pct:.0}%")),
+                value: ram.map_or("system memory".into(), |(_, used, total)| format!("{:.1}/{:.1} GB", gb(used), gb(total))),
+                tone: if ram.is_some_and(|(pct, _, _)| pct >= 90.0) { Tone::Fixed } else { Tone::Value },
+            });
+            let vram = memory_groups.map(|g| (g[0][1], g[0][0]));
+            gauges.push(Gauge {
+                label: "VRAM".into(),
+                percent: vram.filter(|(_, budget)| *budget > 0).map(|(used, budget)| (used as f64 * 100.0 / budget as f64).clamp(0.0, 100.0).round() as u8),
+                percent_text: vram.filter(|(_, budget)| *budget > 0).map_or("--".into(), |(used, budget)| format!("{:.0}%", used as f64 * 100.0 / budget as f64)),
+                value: vram.map_or("video memory".into(), |(used, budget)| format!("{:.1}/{:.1} GB", gb(used), gb(budget))),
+                tone: if vram.is_some_and(|(used, budget)| budget > 0 && used as f64 / budget as f64 >= 0.9) { Tone::Fixed } else { Tone::Value },
+            });
+            rows.push(Row { band: Band::Gauges(gauges), spans: Vec::new() });
             if Size::of(self.toggles) == Size::Simple {
                 // Compact, top-centred Dynamic Island layout: a quiet brand
                 // line above one aligned row of live performance metrics.
@@ -828,13 +883,12 @@ mod sampler {
                 }
             }
             // The card's last second, from the frame line.
-            let [busy, copied] = [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
             if !busy.is_nan() {
                 rows.push(line("GPU", format!("{busy:.0}%  {copied:.0} MB/frame"), Tone::Value));
             }
             // The processors: this process's share of all of them, and the
             // whole PC's (near 100% the PC is the limit, not the card).
-            if let Some((own, pc, busiest)) = super::cpu_percent() {
+            if let Some((own, pc, busiest)) = cpu {
                 let tone = if pc >= 90.0 { Tone::Fixed } else { Tone::Value };
                 rows.push(line("CPU", format!("{own:.0}%  PC {pc:.0}%"), tone));
                 if let Some(busiest) = busiest {
@@ -851,7 +905,7 @@ mod sampler {
             // layer's pools ([`memory`]); and the PC's memory shared with
             // the card once it is used.
             rows.push(line("RAM", format!("{:.1} GB", gb(crate::host::private_resident())), Tone::Value));
-            if let Some(g) = crate::host::host().and_then(|h| h.video_memory_groups()) {
+            if let Some(g) = memory_groups {
                 let target = crate::cardmem::figures().map(|f| f.target());
                 rows.extend(vram_rows(g[0][1], target, g[0][0]));
                 memory(&mut rows, g[0][0], g[0][1]);
