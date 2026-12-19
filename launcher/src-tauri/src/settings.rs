@@ -113,11 +113,25 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> Result<()> {
 }
 
 pub fn path(data_dir: &Path) -> std::path::PathBuf {
+    data_dir.join("7952987A").join("settings").join("settings.ini")
+}
+
+fn legacy_path(data_dir: &Path) -> std::path::PathBuf {
     data_dir.join("7952987A").join("settings.ini")
 }
 
+fn read_settings(data_dir: &Path) -> Result<String> {
+    let current = path(data_dir);
+    if current.is_file() {
+        read_optional(&current)
+    } else {
+        // Read the previous flat location without moving or deleting it.
+        read_optional(&legacy_path(data_dir))
+    }
+}
+
 pub fn load(data_dir: &Path) -> Result<Values> {
-    Ok(parse(&read_optional(&path(data_dir))?))
+    Ok(parse(&read_settings(data_dir)?))
 }
 
 fn comment_only(line: &str) -> Option<String> {
@@ -257,7 +271,9 @@ fn rewrite(text: &str, changes: &Values) -> Result<String> {
 
 pub fn save(data_dir: &Path, changes: &Values) -> Result<Values> {
     let path = path(data_dir);
-    let before = read_optional(&path)?;
+    // If this is an older install, carry its existing settings forward into
+    // the new settings/ folder. The legacy file remains untouched as a backup.
+    let before = read_settings(data_dir)?;
     let after = rewrite(&before, changes)?;
     if before != after || !path.exists() {
         atomic_write(&path, after.as_bytes())?;
@@ -352,6 +368,25 @@ mod tests {
         assert!(!updated.contains("resolution ="));
         assert!(!updated.contains(" = default"));
         assert_eq!(rewrite(&updated, &edits).unwrap(), updated);
+    }
+
+    #[test]
+    fn legacy_settings_are_read_and_copied_to_the_separate_settings_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let legacy = legacy_path(temp.path());
+        let current = path(temp.path());
+        let original = "[picture]\nframe_rate = 45\n";
+        atomic_write(&legacy, original.as_bytes()).unwrap();
+
+        assert_eq!(load(temp.path()).unwrap()["frame_rate"], "45");
+        let edits = Values::from([("motion_blur".into(), "off".into())]);
+        assert_eq!(save(temp.path(), &edits).unwrap()["motion_blur"], "off");
+
+        assert_eq!(fs::read_to_string(&legacy).unwrap(), original);
+        let migrated = fs::read_to_string(&current).unwrap();
+        assert!(migrated.contains("frame_rate = 45"));
+        assert!(migrated.contains("motion_blur = off"));
+        assert_eq!(load(temp.path()).unwrap()["frame_rate"], "45");
     }
 
     #[test]
