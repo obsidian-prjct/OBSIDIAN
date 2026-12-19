@@ -276,10 +276,10 @@ fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
     let percent = (done as f64 * 100.0 / total as f64).round().clamp(0.0, 100.0) as u64;
     let rate = state.rate;
     let elapsed = state.started.map_or(0.0, |at| now.duration_since(at).as_secs_f64());
-    let eta = if elapsed >= 1.0 {
-        rate.filter(|r| *r > 0.0).map_or_else(|| "Estimating…".into(), |r| pipeline_eta(waiting as f64 / r))
-    } else {
-        "Estimating…".into()
+    let eta = match rate.filter(|r| *r > 0.0) {
+        Some(rate) => pipeline_eta(waiting as f64 / rate),
+        None if elapsed < 3.0 => "Estimating…".into(),
+        None => "ETA unavailable".into(),
     };
 
     let panel = if state.expanded {
@@ -316,10 +316,13 @@ fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
     } else {
         Panel {
             columns: 4,
-            rows: vec![Row {
-                band: Band::Plain,
-                spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Value }],
-            }],
+            rows: vec![
+                Row {
+                    band: Band::Plain,
+                    spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Value }],
+                },
+                Row { band: Band::Plain, spans: Vec::new() },
+            ],
         }
     };
     drop(state);
