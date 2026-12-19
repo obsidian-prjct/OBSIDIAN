@@ -5,7 +5,7 @@
 //! describing its host pipeline (`HostPipeline::new`) to learn that name.
 //!
 //! Ported from LarpCity (`gamingwithhomie69/larpcity` `pipeline/manifest.rs`,
-//! GPL-3.0-or-later) and adapted to VODKA's shader-cache identity and runtime
+//! GPL-3.0-or-later) and adapted to OBSIDIAN's shader-cache identity and runtime
 //! switches.
 //!
 //! A blob's name is a hash of the host description, which follows from the
