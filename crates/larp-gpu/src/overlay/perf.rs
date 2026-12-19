@@ -632,7 +632,7 @@ mod sampler {
     }
 
     /// Pool colours are derived from the active OBSIDIAN palette so the
-    /// performance HUD never falls back to VODKA's unrelated accent colours.
+    /// performance HUD never falls back to obsidian's unrelated accent colours.
     fn colour(pool: Pool) -> [u8; 3] {
         let p = super::super::palette();
         match pool {
