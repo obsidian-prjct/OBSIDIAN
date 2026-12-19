@@ -792,7 +792,7 @@ mod tests {
         let portable = tempfile::tempdir().unwrap();
         let launcher_dir = if separate { portable.path() } else { root };
         let current = launcher_dir.join("obsidian-launcher.exe");
-        let previous = b"MZ...obsidian-BUILD-ID:123456789abc-20261212000000;launcher-config.json";
+        let previous = b"MZ...OBSIDIAN-BUILD-ID:123456789abc-20261212000000;launcher-config.json";
         fs::write(&current, previous).unwrap();
         fs::write(&core, b"original").unwrap();
         let mut locks = None;
