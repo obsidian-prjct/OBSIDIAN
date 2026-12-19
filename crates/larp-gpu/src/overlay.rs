@@ -295,7 +295,7 @@ fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
                 Row { band: Band::Title, spans: vec![Span { column: 1, text: "OBSIDIAN / PIPELINES".into(), tone: Tone::Value }] },
                 Row { band: Band::Head, spans: vec![
                     Span { column: 0, text: format!("{percent}%"), tone: Tone::Value },
-                    Span { column: 12, text: "COMPILED", tone: Tone::Dim },
+                    Span { column: 12, text: "COMPILED".into(), tone: Tone::Dim },
                 ] },
                 Row { band: Band::Plain, spans: vec![
                     Span { column: 0, text: "Processed".into(), tone: Tone::Text },
