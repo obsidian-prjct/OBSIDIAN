@@ -49,6 +49,7 @@ jobs:
             throw "Source branding scan failed with git grep exit code $grepExitCode."
           }
           Write-Host 'Source branding scan passed: no legacy branding matches.'
+          $global:LASTEXITCODE = 0
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
