@@ -270,10 +270,9 @@ impl Config {
             .or_else(|| existing_subdir(&game_dir, "data"))
             .or_else(|| beside.and_then(|dir| existing_subdir(dir, "data")))
             .unwrap_or_else(|| base.join("data"));
-        // A portable install keeps its cache beside the launcher (#709).
-        let cache_dir = from_env("LARP_CACHE_DIR")
-            .or_else(|| beside.and_then(|dir| existing_subdir(dir, "cache")))
-            .unwrap_or_else(|| base.join("cache"));
+        // Keep new cache data under the title-scoped data directory. Existing
+        // portable and explicitly configured cache paths remain authoritative.
+        let cache_dir = resolve_cache_dir(&data_dir, beside, from_env("LARP_CACHE_DIR"));
         Self {
             paths: Paths {
                 game_dir,
@@ -466,6 +465,15 @@ pub fn writable_dir(path: &Path) -> Result<PathBuf> {
 fn existing_subdir(dir: &Path, name: &str) -> Option<PathBuf> {
     let sub = dir.join(name);
     (sub.is_absolute() && sub.is_dir()).then_some(sub)
+}
+
+fn resolve_cache_dir(data_dir: &Path, beside: Option<&Path>, configured: Option<PathBuf>) -> PathBuf {
+    let scoped = data_dir.join("7952987A");
+    configured
+        .or_else(|| existing_subdir(&scoped, "cache"))
+        // Preserve an existing portable cache instead of silently abandoning it.
+        .or_else(|| beside.and_then(|dir| existing_subdir(dir, "cache")))
+        .unwrap_or_else(|| scoped.join("cache"))
 }
 
 pub fn data_dir(path: &Path) -> Result<PathBuf> {
@@ -755,6 +763,37 @@ mod tests {
         assert_eq!(
             Config::load(dir.path()).unwrap().theme.colors["accent"],
             "#333333"
+        );
+    }
+
+    #[test]
+    fn cache_defaults_to_title_scoped_data_and_preserves_existing_locations() {
+        let install = tempfile::tempdir().unwrap();
+        let data = install.path().join("data");
+        let scoped = data.join("7952987A").join("cache");
+        let portable = install.path().join("cache");
+
+        assert_eq!(
+            resolve_cache_dir(&data, Some(install.path()), None),
+            scoped
+        );
+
+        fs::create_dir_all(&portable).unwrap();
+        assert_eq!(
+            resolve_cache_dir(&data, Some(install.path()), None),
+            portable
+        );
+
+        fs::create_dir_all(&scoped).unwrap();
+        assert_eq!(
+            resolve_cache_dir(&data, Some(install.path()), None),
+            scoped
+        );
+
+        let custom = install.path().join("custom-cache");
+        assert_eq!(
+            resolve_cache_dir(&data, Some(install.path()), Some(custom.clone())),
+            custom
         );
     }
 
