@@ -59,10 +59,9 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
 
         let is_executable = [
             "obsidian.exe",
-            "obsidian.exe",
             "larp.exe",
             "obsidian-launcher.exe",
-            "obsidian-launcher.exe",
+            "larp-launcher.exe",
         ]
         .iter()
         .any(|name| rel == Path::new(name));
@@ -78,11 +77,11 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
         if rel == Path::new("obsidian-launcher.exe") {
             launcher_bytes = Some(bytes);
             launcher_name = Some("obsidian-launcher.exe");
-        } else if rel == Path::new("obsidian-launcher.exe") {
+        } else if rel == Path::new("larp-launcher.exe") {
             // Prefer the OBSIDIAN launcher if both names are present.
             if launcher_name.is_none() {
                 launcher_bytes = Some(bytes);
-                launcher_name = Some("obsidian-launcher.exe");
+                launcher_name = Some("larp-launcher.exe");
             }
         } else {
             entries.push((rel, bytes));
@@ -90,8 +89,6 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
     }
 
     let core_name = if paths.contains("obsidian.exe") {
-        Some("obsidian.exe")
-    } else if paths.contains("obsidian.exe") {
         Some("obsidian.exe")
     } else if paths.contains("larp.exe") {
         Some("larp.exe")
@@ -439,12 +436,11 @@ impl<'a> Journal<'a> {
 pub(super) fn rollback_root(base: &Path, current: &Path, selected: &Path) -> Result<PathBuf> {
     let current_name = current.file_name().and_then(|n| n.to_str());
 
-    let adjacent_name =
-        if current_name.is_some_and(|n| n.eq_ignore_ascii_case("obsidian-launcher.exe")) {
-            "obsidian.exe"
-        } else {
-            "obsidian.exe"
-        };
+    let adjacent_name = if current_name.is_some_and(|n| n.eq_ignore_ascii_case("larp-launcher.exe")) {
+        "larp.exe"
+    } else {
+        "obsidian.exe"
+    };
 
     let core = if selected.as_os_str().is_empty() {
         current.with_file_name(adjacent_name)
@@ -454,9 +450,9 @@ pub(super) fn rollback_root(base: &Path, current: &Path, selected: &Path) -> Res
 
     ensure!(
         core.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-            n.eq_ignore_ascii_case("obsidian.exe") || n.eq_ignore_ascii_case("obsidian.exe")
+            n.eq_ignore_ascii_case("obsidian.exe") || n.eq_ignore_ascii_case("larp.exe")
         }),
-        "Select the OBSIDIAN runtime executable (obsidian.exe or legacy obsidian.exe)"
+        "Select the OBSIDIAN runtime executable (obsidian.exe or legacy larp.exe)"
     );
 
     crate::config::validate_path("larpExe", &core)?;
