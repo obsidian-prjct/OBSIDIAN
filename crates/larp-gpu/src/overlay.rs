@@ -56,6 +56,8 @@ pub enum Band {
     /// the right margin: each bar's height (255 the row's) and colour.
     /// Its spans are not drawn.
     Bars(Vec<(u8, Tone)>),
+    /// A connected frame-time history line, oldest left to newest right.
+    Line(Vec<(u8, Tone)>),
     /// A row of two lines' height whose first span is drawn at twice the
     /// size (each of its characters takes two columns); the other spans
     /// stand on its baseline.
@@ -472,7 +474,7 @@ fn row_height(band: &Band, look: &Look) -> u32 {
     match band {
         Band::Title => TITLE_H,
         Band::Rule => RULE_H,
-        Band::Bars(_) | Band::Head => 2 * look.row,
+        Band::Bars(_) | Band::Line(_) | Band::Head => 2 * look.row,
         Band::Meter { thick, .. } => u32::from(*thick) + 3,
         Band::Plain | Band::Selected | Band::Slider { .. } => look.row,
     }
@@ -610,6 +612,46 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                     let bar = (u32::from(tall) * (rh - 2) / 255).max(u32::from(tall > 0));
                     fill(px(x), px(base - bar), px(x + 2), px(base), tone(tone_of));
                     x += 3;
+                }
+                y += rh;
+                continue;
+            }
+            Band::Line(points) => {
+                let (left, right) = (look.margin + 2, w - look.margin - 2);
+                let top_y = y + 5;
+                let bottom_y = y + rh - 5;
+                // Subtle horizontal guides keep the chart readable without
+                // turning it back into a bar histogram.
+                for fraction in [0u32, 1, 2] {
+                    let gy = top_y + (bottom_y - top_y) * fraction / 2;
+                    fill(px(left), px(gy), px(right), px(gy + 1), p.border);
+                }
+                if points.len() > 1 {
+                    let shown = points.len().min((right - left + 1) as usize);
+                    let points = &points[points.len() - shown..];
+                    let coord = |i: usize, value: u8| {
+                        let x = left + (i as u32 * (right - left)) / (shown - 1) as u32;
+                        let yy = bottom_y - (u32::from(value) * (bottom_y - top_y) / 255);
+                        (x as i32, yy as i32)
+                    };
+                    for i in 1..points.len() {
+                        let ((mut x0, mut y0), (x1, y1)) =
+                            (coord(i - 1, points[i - 1].0), coord(i, points[i].0));
+                        let dx = (x1 - x0).abs();
+                        let sx = if x0 < x1 { 1 } else { -1 };
+                        let dy = -(y1 - y0).abs();
+                        let sy = if y0 < y1 { 1 } else { -1 };
+                        let mut error = dx + dy;
+                        let colour = tone(points[i].1);
+                        loop {
+                            fill(px(x0.max(0) as u32), px(y0.max(0) as u32),
+                                 px(x0.max(0) as u32 + 2), px(y0.max(0) as u32 + 2), colour);
+                            if x0 == x1 && y0 == y1 { break; }
+                            let twice = 2 * error;
+                            if twice >= dy { error += dy; x0 += sx; }
+                            if twice <= dx { error += dx; y0 += sy; }
+                        }
+                    }
                 }
                 y += rh;
                 continue;
