@@ -824,7 +824,7 @@ mod sampler {
                 }).collect();
                 let mut rail_rows = vec![Row { band: Band::Head, spans: head }];
                 rail_rows.extend(rail);
-                return Panel { columns: 16, rows: rail_rows };
+                return Panel { columns: 14, rows: rail_rows };
             }
 
             // Open state: one full-width row of four gauges, plus FPS history
