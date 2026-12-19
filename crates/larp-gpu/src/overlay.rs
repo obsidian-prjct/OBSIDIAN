@@ -1252,12 +1252,12 @@ mod copy {
         fn only_f9_uploads_are_invalidated_by_a_panel_scale_change() {
             let output = |place| Output::new(place, 1920, 1080, DXGI_FORMAT_R8G8B8A8_UNORM);
             let original = PLACES.map(output);
-            assert_eq!(panel_scale(), 100);
-            for (asked, kept) in [(50, 75), (75, 75), (125, 125), (200, 200), (900, 200), (100, 100)] {
+            assert_eq!(panel_scale(), 85);
+            for (asked, kept) in [(50, 75), (75, 75), (85, 85), (125, 125), (200, 200), (900, 200), (100, 100)] {
                 ask_panel_scale(asked);
                 let [menu, corner, banner] = PLACES.map(output);
                 assert_eq!(corner.panel_percent, Some(kept));
-                assert_eq!(corner == original[1], kept == 100);
+                assert_eq!(corner == original[1], kept == 85);
                 assert_eq!(menu, original[0]);
                 assert_eq!(banner, original[2]);
             }
