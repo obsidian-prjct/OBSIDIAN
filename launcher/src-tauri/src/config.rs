@@ -254,10 +254,6 @@ impl Config {
                 [
                     dir.join("obsidian.exe"),
                     dir.join("bin").join("obsidian.exe"),
-                    dir.join("obsidian.exe"),
-                    dir.join("bin").join("obsidian.exe"),
-                    dir.join("larp.exe"),
-                    dir.join("bin").join("larp.exe"),
                 ]
             })
             .find(|file| file.is_file())
