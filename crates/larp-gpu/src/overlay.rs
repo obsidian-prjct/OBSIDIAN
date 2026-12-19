@@ -1216,6 +1216,7 @@ mod copy {
         cursor: Option<[f32; 2]>,
     ) -> Option<Vec<ID3D12Resource>> {
         super::update_pipeline_overlay(cursor, width, height);
+        perf::update_hover(cursor, width, height);
         let texel = texel(format)?;
         let buffers: Vec<ID3D12Resource> = PLACES
             .iter()
