@@ -852,20 +852,21 @@ mod sampler {
                     ],
                 };
             }
-            // Frame-time history as a connected sparkline. Spikes are
-            // highlighted, but the timeline remains continuous.
-            let mut sorted: Vec<f32> = self.times.iter().copied().collect();
+            // Recent FPS as a connected sparkline: dips below the recent
+            // median are highlighted, and higher values rise on the graph.
+            let rates: Vec<f32> = self.times.iter().map(|ms| 1000.0 / ms.max(0.1)).collect();
+            let mut sorted = rates.clone();
             sorted.sort_by(f32::total_cmp);
             let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
-            let top = longest.max(1000.0 / 30.0);
-            let history = self
-                .times
+            let top = rates.iter().copied().fold(60.0f32, f32::max);
+            let history = rates
                 .iter()
-                .map(|&ms| {
-                    let tone = if ms > 1.5 * median { Tone::Fixed } else { Tone::Value };
-                    ((ms / top * 255.0).clamp(0.0, 255.0) as u8, tone)
+                .map(|&fps| {
+                    let tone = if fps < median * 0.75 { Tone::Fixed } else { Tone::Value };
+                    ((fps / top * 255.0).clamp(0.0, 255.0) as u8, tone)
                 })
                 .collect();
+            rows.push(line("FPS history", "recent frames", Tone::Dim));
             rows.push(Row {
                 band: Band::Line(history),
                 spans: Vec::new(),
