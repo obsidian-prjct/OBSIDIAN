@@ -271,7 +271,7 @@ pub(crate) fn probe_view_limit() {
         };
         // The replacement lighting shaders use the portable heap's fixed slots.
         // On Radeon, translating for the larger heap also crashes amdxc64
-        // on RT resolves (vodka-rdna 1e96b93). Other drivers keep the probe.
+        // on RT resolves (upstream D3D12 fork 1e96b93). Other drivers keep the probe.
         let probe = probe_large_heap(
             crate::host::on_wine(),
             larp_shader::emit::host_is_amd(),
@@ -1887,7 +1887,7 @@ impl HostHeap {
             }
             return None;
         }
-        // Original VODKA lock-free fast path for already-published draw slots:
+        // Original OBSIDIAN lock-free fast path for already-published draw slots:
         // avoids serializing all translator threads on `self.made` mutex when
         // the slot is unchanged (`for_draw && !again`).
         #[cfg(not(feature = "diagnostics"))]
