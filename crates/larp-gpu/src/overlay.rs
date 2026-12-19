@@ -210,6 +210,7 @@ struct PipelineOverlayState {
     last_done: u64,
     rate: Option<f64>,
     expanded: bool,
+    panel: Option<Panel>,
 }
 
 static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverlayState {
@@ -218,6 +219,7 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     last_done: 0,
     rate: None,
     expanded: false,
+    panel: None,
 });
 
 fn pipeline_eta(seconds: f64) -> String {
@@ -325,8 +327,14 @@ fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
             ],
         }
     };
+    let changed = state.panel.as_ref() != Some(&panel);
+    if changed {
+        state.panel = Some(panel.clone());
+    }
     drop(state);
-    show_at_top(panel);
+    if changed {
+        show_at_top(panel);
+    }
 }
 
 /// A cell of the grid before scaling: the smoothed glyph (10 x 18) and a
