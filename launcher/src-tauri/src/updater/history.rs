@@ -158,7 +158,7 @@ fn build_stamp(exe: &[u8]) -> Result<&[u8]> {
     let mut stamp = None;
     for (offset, _) in exe.iter().enumerate().filter(|(_, b)| **b == b'V') {
         let Some(id) = exe[offset..]
-            .strip_prefix(b"VODKA-BUILD-ID:")
+            .strip_prefix(b"obsidian-BUILD-ID:")
             .and_then(|tail| tail.get(..28))
         else {
             continue;
@@ -275,7 +275,7 @@ mod tests {
 
     #[test]
     fn launcher_must_match_tag_and_core_stamp() {
-        let core = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;";
+        let core = b"MZ...obsidian-BUILD-ID:123456789abc-20261212000000;";
         let mut exe = core.to_vec();
         for c in "VS_VERSION_INFO\0\0".encode_utf16() {
             exe.extend(c.to_le_bytes());
@@ -287,7 +287,7 @@ mod tests {
         assert!(verify_pair("v0.5.1", core, &exe).is_err());
         exe[20] = b'f';
         assert!(verify_pair("v0.5.0", core, &exe).is_err());
-        assert!(build_stamp(b"MZ...VODKA-BUILD-ID:dev;").is_err());
+        assert!(build_stamp(b"MZ...obsidian-BUILD-ID:dev;").is_err());
     }
 
     #[test]
