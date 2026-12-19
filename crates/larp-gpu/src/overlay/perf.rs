@@ -20,7 +20,7 @@
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-/// F9 visibility: off or the compact performance sidebar.
+/// F9 cycles through off, a slim side rail, and the full performance panel.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Size {
     Off = 0,
@@ -32,41 +32,20 @@ impl Size {
     pub fn of(n: u32) -> Size {
         match n % 3 {
             1 => Size::Simple,
+            2 => Size::Full,
             _ => Size::Off,
         }
     }
 }
 
-/// Whether the F9 sidebar is enabled and should be anchored to the left.
+/// Whether the F9 panel is visible; visible states are anchored at the left edge.
 pub(crate) fn expanded() -> bool {
     Size::of(toggles()) != Size::Off
 }
 
-/// Whether the pointer is over the F9 sidebar, revealing its detailed view.
-fn details_expanded() -> bool {
-    HOVERED.load(Ordering::Acquire)
-}
-
-/// Update the F9 hover state from the normalized pointer position.
-pub(crate) fn update_hover(cursor: Option<[f32; 2]>, width: u32, height: u32) {
-    if Size::of(toggles()) == Size::Off {
-        HOVERED.store(false, Ordering::Release);
-        return;
-    }
-    let was_expanded = HOVERED.load(Ordering::Acquire);
-    let inside = cursor.is_some_and(|[x, y]| {
-        let max_width = if was_expanded { 520.0 } else { 430.0 };
-        let max_height = if was_expanded { 980.0 } else { 570.0 };
-        x >= 0.0 && x <= max_width / width.max(1) as f32
-            && y >= 0.0 && y <= max_height / height.max(1) as f32
-    });
-    HOVERED.store(inside, Ordering::Release);
-}
-
-/// F9 visibility state (0 = off, 1 = on);
+/// F9 state: 0 = off, 1 = rail, 2 = full panel;
 /// [`UNREAD`] until the environment was read.
 static TOGGLES: AtomicU32 = AtomicU32::new(UNREAD);
-static HOVERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 const UNREAD: u32 = u32::MAX;
 
 /// [`TOGGLES`], read from the environment the first time.
@@ -84,15 +63,14 @@ fn toggles() -> u32 {
     TOGGLES.load(Ordering::Acquire)
 }
 
-/// Toggles the performance sidebar: Off <-> On.
+/// Cycles F9: Off -> slim rail -> full panel -> Off.
 pub fn toggle() {
     toggles();
     // Under the sampler's lock, so that a panel being made as it is hidden
     // is not shown after.
     let mut held = sampler::lock();
-    let next = if Size::of(TOGGLES.load(Ordering::Acquire)) == Size::Off { 1 } else { 0 };
+    let next = (TOGGLES.load(Ordering::Acquire) + 1) % 3;
     TOGGLES.store(next, Ordering::Release);
-    HOVERED.store(false, Ordering::Release);
     match Size::of(next) {
         Size::Off => {
             *held = None;
@@ -100,7 +78,7 @@ pub fn toggle() {
             super::hide_corner();
         }
         Size::Simple | Size::Full => {
-            // Start the compact sidebar immediately; hover expands it.
+            // Prepare the selected F9 presentation state.
             if let Some(s) = held.as_mut() {
                 s.switch_session(next);
             }
@@ -844,35 +822,18 @@ mod sampler {
             };
             let frame_time = if n > 0 { format!("{:.1} ms", sum / n as f32) } else { "-- ms".into() };
             let generated_fps = shown.map_or_else(|| "Off".to_owned(), |value| format!("{value:.0} FPS"));
-            let mut gauge_rows = Vec::with_capacity(gauges.len());
-            for gauge in gauges {
-                gauge_rows.push(Row { band: Band::Gauges(vec![gauge]), spans: Vec::new() });
+            if Size::of(self.toggles) == Size::Simple {
+                // Closed state: a slim, fixed rail with four small resource rings.
+                let rail = gauges.into_iter().map(|mut gauge| {
+                    gauge.value.clear();
+                    gauge
+                }).map(|gauge| Row { band: Band::Gauges(vec![gauge]), spans: Vec::new() }).collect();
+                return Panel { columns: 12, rows: rail };
             }
 
-            if !super::details_expanded() {
-                let mut compact = vec![
-                    Row {
-                        band: Band::Title,
-                        spans: vec![
-                            span(0, "OBSIDIAN / PERFORMANCE", Tone::Rgb(super::super::OBSIDIAN_ACCENT)),
-                            right("LIVE", Tone::Dim),
-                        ],
-                    },
-                    Row {
-                        band: Band::Head,
-                        spans: vec![
-                            span(0, fps, Tone::Rgb(super::super::OBSIDIAN_HIGHLIGHT)),
-                            span(7, "NATIVE FPS", Tone::Dim),
-                            right(frame_time, Tone::Value),
-                        ],
-                    },
-                    line("Generated FPS", generated_fps, Tone::Value),
-                ];
-                compact.extend(gauge_rows);
-                return Panel { columns: COLUMNS, rows: compact };
-            }
-
-            rows.extend(gauge_rows);
+            // Open state: one full-width row of four gauges, plus FPS history
+            // and the detailed system/runtime statistics below.
+            rows.push(Row { band: Band::Gauges(gauges), spans: Vec::new() });
             rows.push(line("Generated FPS", generated_fps, Tone::Value));
             // Recent FPS as a connected sparkline: dips below the recent
             // median are highlighted, and higher values rise on the graph.
