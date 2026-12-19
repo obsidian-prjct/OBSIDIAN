@@ -13,8 +13,8 @@
  * ============================================================================ */
 
 @font-face {
-  font-family: "Carbon Block";
-  src: url(../../assets/fonts/CarbonBlock.ttf) format("truetype");
+  font-family: "Charlos";
+  src: url(../../assets/fonts/Charlos.ttf) format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: block;
@@ -39,9 +39,9 @@
 }
 
 :root {
-  --font-sans: "Carbon Block", Archivo, "Segoe UI", system-ui, sans-serif;
-  --font-display: "Carbon Block", Archivo, "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Carbon Block", "Cascadia Mono", Consolas, monospace;
+  --font-sans: "Charlos", Archivo, "Segoe UI", system-ui, sans-serif;
+  --font-display: "Charlos", Archivo, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Charlos", "Cascadia Mono", Consolas, monospace;
   --r: 8px;
   --r-in: 6px;
   --radius-xs: var(--r-in);
