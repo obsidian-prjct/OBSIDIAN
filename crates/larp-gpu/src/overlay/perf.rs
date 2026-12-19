@@ -775,7 +775,7 @@ mod sampler {
                     band: Band::Title,
                     spans: vec![span(0, "OBSIDIAN / PERFORMANCE", Tone::Rgb(super::super::OBSIDIAN_ACCENT))],
                 },
-                Row { band: Band::Head, spans: head },
+                Row { band: Band::Head, spans: head.clone() },
             ];
             if let Some([rw, rh, ow, oh]) = crate::dlss::dispatch_sizes() {
                 rows.push(line("Render", format!("{rw}x{rh} > {ow}x{oh}"), Tone::Value));
