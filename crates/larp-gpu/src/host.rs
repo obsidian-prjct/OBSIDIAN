@@ -15984,7 +15984,7 @@ pub(crate) fn cursor_client(hwnd: HWND) -> Option<[f32; 2]> {
     let mut rect = RECT::default();
     // SAFETY: Win32 fills the point and client rectangle for this live window.
     if unsafe { GetCursorPos(&mut point) }.is_ok()
-        && unsafe { ScreenToClient(hwnd, &mut point) }.is_ok()
+        && unsafe { ScreenToClient(hwnd, &mut point) }.as_bool()
         && unsafe { GetClientRect(hwnd, &mut rect) }.is_ok()
     {
         let width = (rect.right - rect.left).max(1) as f32;
