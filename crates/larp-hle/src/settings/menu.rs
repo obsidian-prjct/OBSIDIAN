@@ -56,7 +56,7 @@ const CONTROLS_PAGE: usize = 6;
 const PAGE_COUNT: usize = 7;
 
 const PAGE_NAMES: [&str; PAGE_COUNT] = [
-    "Display", "Upscale", "Graphics", "World", "Perf", "Advanced", "Controls",
+    "Display", "Upscaling", "Graphics", "World", "Performance", "Advanced", "Controls",
 ];
 
 /// Put every existing option in exactly one understandable section. Anything
@@ -724,17 +724,25 @@ fn when_text(when: When) -> (&'static str, Tone) {
     }
 }
 
-fn title_bar(page: usize) -> Row {
-    let mut title = vec![span(1, "Settings", Tone::Heading)];
-    let mut column = 9;
-    for (i, name) in PAGE_NAMES.iter().enumerate() {
+fn category_tabs(page: usize, range: std::ops::Range<usize>) -> Row {
+    let mut spans = Vec::new();
+    let mut column = 1u16;
+    for i in range {
+        let name = PAGE_NAMES[i];
         let tone = if i == page { Tone::Value } else { Tone::Dim };
         let text = if i == page { format!("[{name}]") } else { format!(" {name} ") };
-        let width = text.len() as u16 + 1;
-        title.push(span(column, text, tone));
-        column += width;
+        column += text.chars().count() as u16 + 1;
+        spans.push(span(column - text.chars().count() as u16 - 1, text, tone));
     }
-    row(Band::Title, title)
+    row(Band::Plain, spans)
+}
+
+fn title_bar(page: usize) -> Vec<Row> {
+    vec![
+        row(Band::Title, vec![span(1, "Settings", Tone::Heading)]),
+        category_tabs(page, 0..4),
+        category_tabs(page, 4..PAGE_COUNT),
+    ]
 }
 
 fn control_row_view(r: ControlRow) -> (&'static str, String, &'static str, &'static str) {
@@ -816,7 +824,7 @@ fn show_controls(s: &State) {
     let at = s.menu.cursor[CONTROLS_PAGE].min(list.len().saturating_sub(1));
     let top = s.menu.top[CONTROLS_PAGE];
     let mut rows = Vec::new();
-    rows.push(title_bar(CONTROLS_PAGE));
+    rows.extend(title_bar(CONTROLS_PAGE));
     rows.push(row(
         Band::Plain,
         vec![
@@ -920,7 +928,7 @@ fn show(s: &mut State) {
     let at = s.menu.cursor[page].min(list.len().saturating_sub(1));
     let top = s.menu.top[page];
     let mut rows = Vec::new();
-    rows.push(title_bar(page));
+    rows.extend(title_bar(page));
     let about_page = category_about(page);
     rows.push(row(
         Band::Plain,
