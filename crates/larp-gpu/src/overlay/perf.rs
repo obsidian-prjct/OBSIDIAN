@@ -797,14 +797,13 @@ mod sampler {
                     ],
                 };
             }
-            // The frames' times, a bar each, the top of the graph the
-            // longest (at least 33.3 ms, a frame at 30 fps); one more than
-            // half again as long as the median is a hitch.
+            // Frame-time history as a connected sparkline. Spikes are
+            // highlighted, but the timeline remains continuous.
             let mut sorted: Vec<f32> = self.times.iter().copied().collect();
             sorted.sort_by(f32::total_cmp);
             let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
             let top = longest.max(1000.0 / 30.0);
-            let bars = self
+            let history = self
                 .times
                 .iter()
                 .map(|&ms| {
@@ -813,7 +812,7 @@ mod sampler {
                 })
                 .collect();
             rows.push(Row {
-                band: Band::Bars(bars),
+                band: Band::Line(history),
                 spans: Vec::new(),
             });
             // The last minute's frames: the slowest hundredth and the
