@@ -247,10 +247,10 @@ pub(crate) fn draw_text(
 
         let old_bitmap = SelectObject(dc, bitmap as HGDIOBJ);
         // Keep the private in-memory font resource alive for this process.
-        // This avoids requiring Carbon Block to be installed in Windows.
+        // This avoids requiring Charlos to be installed in Windows.
         static CARBON_FONT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
         let carbon_font = *CARBON_FONT.get_or_init(|| {
-            let bytes = include_bytes!("../../../../assets/fonts/CarbonBlock.ttf");
+            let bytes = include_bytes!("../../../../assets/fonts/Charlos.ttf");
             let mut count = 0u32;
             // SAFETY: the embedded TTF bytes remain valid for the process lifetime.
             let handle = unsafe {
@@ -258,7 +258,7 @@ pub(crate) fn draw_text(
             };
             if handle.is_null() || count == 0 { 0 } else { handle as usize }
         });
-        let face_name = if carbon_font != 0 { "Carbon Block" } else { "Segoe UI" };
+        let face_name = if carbon_font != 0 { "Charlos" } else { "Segoe UI" };
         let face: Vec<u16> = face_name.encode_utf16().chain([0]).collect();
         let mut fonts: Vec<(u32, bool, HFONT)> = Vec::new();
         let mut ok = true;
