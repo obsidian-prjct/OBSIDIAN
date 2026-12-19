@@ -818,7 +818,7 @@ mod sampler {
             let generated_fps = shown.map_or_else(|| "Off".to_owned(), |value| format!("{value:.0} FPS"));
             if Size::of(self.toggles) == Size::Simple {
                 // Closed state: FPS is always visible above the four resource rings.
-                let rail = gauges.into_iter().map(|mut gauge| {
+                let rail: Vec<Row> = gauges.into_iter().map(|mut gauge| {
                     gauge.value.clear();
                     Row { band: Band::Gauges(vec![gauge]), spans: Vec::new() }
                 }).collect();
