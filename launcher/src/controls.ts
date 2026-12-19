@@ -29,10 +29,10 @@ export const pathFields: PathFieldMeta[] = [
   },
   {
     key: 'larpExe',
-    label: 'OBSIDIAN Core (vodka.exe)',
-    shortLabel: 'vodka.exe',
+    label: 'OBSIDIAN Core (obsidian.exe)',
+    shortLabel: 'obsidian.exe',
     ext: 'exe',
-    help: 'Path to vodka.exe',
+    help: 'Path to obsidian.exe',
   },
   {
     key: 'dataDir',
