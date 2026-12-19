@@ -58,6 +58,8 @@ pub enum Band {
     Bars(Vec<(u8, Tone)>),
     /// A connected frame-time history line, oldest left to newest right.
     Line(Vec<(u8, Tone)>),
+    /// Four circular system-use gauges with a percentage and a value below.
+    Gauges(Vec<Gauge>),
     /// A row of two lines' height whose first span is drawn at twice the
     /// size (each of its characters takes two columns); the other spans
     /// stand on its baseline.
@@ -80,6 +82,14 @@ pub struct Span {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct Gauge {
+    pub label: String,
+    pub percent: Option<u8>,
+    pub percent_text: String,
+    pub value: String,
+    pub tone: Tone,
+}
+
 pub struct Row {
     pub band: Band,
     pub spans: Vec<Span>,
@@ -475,6 +485,7 @@ fn row_height(band: &Band, look: &Look) -> u32 {
         Band::Title => TITLE_H,
         Band::Rule => RULE_H,
         Band::Bars(_) | Band::Line(_) | Band::Head => 2 * look.row,
+        Band::Gauges(_) => 96,
         Band::Meter { thick, .. } => u32::from(*thick) + 3,
         Band::Plain | Band::Selected | Band::Slider { .. } => look.row,
     }
@@ -582,6 +593,7 @@ fn raster(panel: &Panel, look: Look) -> Picture {
     // Text, drawn once the bands are down: column, top before scaling, the
     // glyphs' size (1, or 2 for a head row's first span), text, colour.
     let mut texts: Vec<(u32, u32, u32, &str, [u8; 3])> = Vec::new();
+    let mut gauge_texts: Vec<font::Text<'_>> = Vec::new();
     for row in &panel.rows {
         let rh = row_height(&row.band, &look);
         let (y0, y1) = (px(y), px(y + rh));
@@ -656,6 +668,48 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 y += rh;
                 continue;
             }
+            Band::Gauges(gauges) => {
+                let left = look.margin;
+                let usable = w.saturating_sub(2 * look.margin);
+                let slot = usable / gauges.len().max(1) as u32;
+                for (i, gauge) in gauges.iter().enumerate() {
+                    let center_x = px(left + i as u32 * slot + slot / 2);
+                    let center_y = px(y + rh / 2 - 2);
+                    let radius = px(25).max(5) as i32;
+                    let thickness = px(5).max(2) as i32;
+                    let inner = radius - thickness;
+                    let progress = gauge.percent.map_or(0.0, |v| f32::from(v.min(100)) / 100.0);
+                    for dy in -radius..=radius {
+                        for dx in -radius..=radius {
+                            let distance = dx * dx + dy * dy;
+                            if distance < inner * inner || distance > radius * radius {
+                                continue;
+                            }
+                            let angle = ((dy as f32).atan2(dx as f32) + std::f32::consts::FRAC_PI_2)
+                                .rem_euclid(std::f32::consts::TAU);
+                            let colour = if gauge.percent.is_some() && angle / std::f32::consts::TAU <= progress {
+                                tone(gauge.tone)
+                            } else {
+                                p.border_strong
+                            };
+                            let x = (center_x as i32 + dx).max(0) as u32;
+                            let yy = (center_y as i32 + dy).max(0) as u32;
+                            fill(x, yy, x + 1, yy + 1, colour);
+                        }
+                    }
+                    let label = &gauge.label;
+                    let percent = &gauge.percent_text;
+                    let value = &gauge.value;
+                    let label_x = center_x.saturating_sub(px(label.chars().count() as u32 * 6) / 2);
+                    let percent_x = center_x.saturating_sub(px(percent.chars().count() as u32 * 7) / 2);
+                    let value_x = center_x.saturating_sub(px(value.chars().count() as u32 * 5) / 2);
+                    gauge_texts.push(font::Text { x: label_x, y: px(y + 1), height: px(13), text: label, colour: p.fg_muted, bold: true });
+                    gauge_texts.push(font::Text { x: percent_x, y: center_y.saturating_sub(px(8)), height: px(16), text: percent, colour: p.fg, bold: true });
+                    gauge_texts.push(font::Text { x: value_x, y: px(y + rh - 17), height: px(12), text: value, colour: p.fg_muted, bold: false });
+                }
+                y += rh;
+                continue;
+            }
             Band::Meter { parts, mark, thick } => {
                 let (left, right) = (px(look.margin), px(w - look.margin));
                 let (top, bottom) = (px(y + 1), px(y + 1 + u32::from(*thick)));
@@ -701,7 +755,7 @@ fn raster(panel: &Panel, look: Look) -> Picture {
         }
         y += rh;
     }
-    let native_text: Vec<_> = texts.iter().map(|(column, top, big, text, colour)| {
+    let mut native_text: Vec<_> = texts.iter().map(|(column, top, big, text, colour)| {
         font::Text {
             x: px(look.margin + *column * CELL_W + *big),
             y: px(*top),
@@ -711,6 +765,7 @@ fn raster(panel: &Panel, look: Look) -> Picture {
             bold: *big > 1 || text.starts_with("OBSIDIAN"),
         }
     }).collect();
+    native_text.extend(gauge_texts);
     if !font::draw_text(&mut pixels, width, height, &native_text) {
     for (column, top, big, text, colour) in texts {
         for (i, c) in text.chars().enumerate() {
