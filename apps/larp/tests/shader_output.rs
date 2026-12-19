@@ -7,7 +7,7 @@ mod shader_output;
 
 #[test]
 fn staging_refreshes_its_own_files_but_preserves_custom_packs() {
-    let root = std::env::temp_dir().join(format!("vodka-shaders-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("obsidian-shaders-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
     let dir = root.join("shader-replace");
     let name = "0000000000000000.compute.dxil";
@@ -48,7 +48,7 @@ fn cargo_binary_finds_compiled_replacements_without_an_override() {
     let compiled = repo.join("target/shader-replace");
     let bin = exe.parent().unwrap();
     let staged = bin.join("shader-replace");
-    if !staged.join(".vodka-build").is_dir() {
+    if !staged.join(".obsidian-build").is_dir() {
         return;
     }
     for entry in fs::read_dir(repo.join("shaders/replace")).unwrap() {
