@@ -167,6 +167,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Upload OBSIDIAN Dynamic Island build artifact
+        if: github.ref == 'refs/heads/feat/native-obsidian-identity-dynamic-island'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OBSIDIAN-DYNAMIC-ISLAND-win64
+          path: |
+            ${{ env.BUILD_ZIP }}
+            ${{ env.BUILD_SUMS }}
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish GitHub pre-release
         if: github.ref == 'refs/heads/perf/pipeline-warmup-first-pass'
         env:
