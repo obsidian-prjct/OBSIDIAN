@@ -106,7 +106,7 @@ pub struct Panel {
 
 /// A place a panel is drawn at, each with a panel of its own: the middle
 /// of the output (the menu's, [`show`]), its top-centred floating position
-/// ([`show_in_corner`]) and the middle of its top ([`show_at_top`]).
+/// ([`show_in_corner`]) and the top-right floating position ([`show_at_top`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Place {
     Middle = 0,
@@ -187,8 +187,8 @@ pub fn panel_scale() -> u32 {
     PANEL_PERCENT.load(Ordering::Relaxed)
 }
 
-/// Shows `panel` in the middle of the top from the next present on, in
-/// place of the one shown there.
+/// Shows `panel` at the top-right from the next present on, in place of
+/// the one shown there.
 pub(crate) fn show_at_top(panel: Panel) {
     put(Place::Top, panel);
 }
