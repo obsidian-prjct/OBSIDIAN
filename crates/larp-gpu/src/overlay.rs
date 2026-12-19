@@ -203,6 +203,129 @@ pub(crate) fn shown() -> bool {
     SHOWN.load(Ordering::Acquire)
 }
 
+#[derive(Default)]
+struct PipelineOverlayState {
+    started: Option<std::time::Instant>,
+    last_at: Option<std::time::Instant>,
+    last_done: u64,
+    rate: Option<f64>,
+    expanded: bool,
+}
+
+static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverlayState {
+    started: None,
+    last_at: None,
+    last_done: 0,
+    rate: None,
+    expanded: false,
+});
+
+fn pipeline_eta(seconds: f64) -> String {
+    if !seconds.is_finite() || seconds < 0.0 || seconds > 86_400.0 {
+        return "ETA unavailable".into();
+    }
+    let seconds = seconds.ceil() as u64;
+    if seconds < 60 {
+        format!("~{seconds}s")
+    } else {
+        format!("~{}m {:02}s", seconds / 60, seconds % 60)
+    }
+}
+
+/// Keep the pipeline HUD live while host PSOs are being loaded or compiled.
+/// Its compact hit target is independent from F9; only this HUD reacts to hover.
+fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
+    let [made, loaded, making, waiting] = crate::pipeline::host_counts();
+    if waiting == 0 {
+        *PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner()) = PipelineOverlayState::default();
+        hide_top();
+        return;
+    }
+
+    let now = std::time::Instant::now();
+    let done = made.saturating_add(loaded);
+    let total = done.saturating_add(waiting).max(1);
+    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
+    if state.started.is_none() {
+        state.started = Some(now);
+        state.last_at = Some(now);
+        state.last_done = done;
+    } else if let Some(last_at) = state.last_at
+        && now.duration_since(last_at).as_secs_f64() >= 0.5
+    {
+        let elapsed = now.duration_since(last_at).as_secs_f64();
+        let delta = done.saturating_sub(state.last_done);
+        if delta > 0 && elapsed > 0.0 {
+            let instant_rate = delta as f64 / elapsed;
+            state.rate = Some(state.rate.map_or(instant_rate, |previous| previous * 0.65 + instant_rate * 0.35));
+        }
+        state.last_at = Some(now);
+        state.last_done = done;
+    }
+
+    let compact_hover = cursor.is_some_and(|[x, y]| {
+        x >= 1.0 - 112.0 / width.max(1) as f32 && x <= 1.0
+            && y >= 0.0 && y <= 104.0 / height.max(1) as f32
+    });
+    let expanded_hover = cursor.is_some_and(|[x, y]| {
+        x >= 1.0 - 560.0 / width.max(1) as f32 && x <= 1.0
+            && y >= 0.0 && y <= 280.0 / height.max(1) as f32
+    });
+    state.expanded = if state.expanded { expanded_hover } else { compact_hover };
+
+    let percent = (done as f64 * 100.0 / total as f64).round().clamp(0.0, 100.0) as u64;
+    let rate = state.rate;
+    let elapsed = state.started.map_or(0.0, |at| now.duration_since(at).as_secs_f64());
+    let eta = if elapsed >= 1.0 {
+        rate.filter(|r| *r > 0.0).map_or_else(|| "Estimating…".into(), |r| pipeline_eta(waiting as f64 / r))
+    } else {
+        "Estimating…".into()
+    };
+
+    let panel = if state.expanded {
+        Panel {
+            columns: 36,
+            rows: vec![
+                Row { band: Band::Title, spans: vec![Span { column: 1, text: "OBSIDIAN / PIPELINES".into(), tone: Tone::Value }] },
+                Row { band: Band::Head, spans: vec![
+                    Span { column: 0, text: format!("{percent}%"), tone: Tone::Value },
+                    Span { column: 12, text: "COMPILED", tone: Tone::Dim },
+                ] },
+                Row { band: Band::Plain, spans: vec![
+                    Span { column: 0, text: "Processed".into(), tone: Tone::Text },
+                    Span { column: 20, text: format!("{done} / {total}"), tone: Tone::Value },
+                ] },
+                Row { band: Band::Plain, spans: vec![
+                    Span { column: 0, text: "Active".into(), tone: Tone::Text },
+                    Span { column: 20, text: making.to_string(), tone: Tone::Value },
+                ] },
+                Row { band: Band::Plain, spans: vec![
+                    Span { column: 0, text: "Queued".into(), tone: Tone::Text },
+                    Span { column: 20, text: waiting.saturating_sub(making).to_string(), tone: Tone::Value },
+                ] },
+                Row { band: Band::Plain, spans: vec![
+                    Span { column: 0, text: "Throughput".into(), tone: Tone::Text },
+                    Span { column: 20, text: rate.map_or_else(|| "measuring…".into(), |r| format!("{r:.1}/s")), tone: Tone::Value },
+                ] },
+                Row { band: Band::Plain, spans: vec![
+                    Span { column: 0, text: "Estimated time".into(), tone: Tone::Text },
+                    Span { column: 20, text: eta, tone: Tone::Value },
+                ] },
+            ],
+        }
+    } else {
+        Panel {
+            columns: 4,
+            rows: vec![Row {
+                band: Band::Plain,
+                spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Value }],
+            }],
+        }
+    };
+    drop(state);
+    show_at_top(panel);
+}
+
 /// A cell of the grid before scaling: the smoothed glyph (10 x 18) and a
 /// pixel of space on either side and below it.
 const CELL_W: u32 = 12;
@@ -1066,7 +1189,9 @@ mod copy {
         format: DXGI_FORMAT,
         width: u32,
         height: u32,
+        cursor: Option<[f32; 2]>,
     ) -> Option<Vec<ID3D12Resource>> {
+        super::update_pipeline_overlay(cursor, width, height);
         let texel = texel(format)?;
         let buffers: Vec<ID3D12Resource> = PLACES
             .iter()
@@ -1112,7 +1237,7 @@ mod copy {
             let look = look_of(&panel)?;
             let picture = raster(&panel, look);
             let inset = if place == Place::Middle { 0 } else { look.px(CORNER_INSET) };
-            let radius = if place == Place::Corner { look.px(18) } else { 0 };
+            let radius = if matches!(place, Place::Corner | Place::Top) { look.px(18) } else { 0 };
             d.panel = Some(prepare(host, &picture, format, texel, inset, radius)?);
             d.number = number;
         }
@@ -1137,7 +1262,7 @@ mod copy {
             Place::Middle => ((width - f.Width) / 2, (height - f.Height) / 2),
             Place::Corner if perf::expanded() => (inset, inset),
             Place::Corner => ((width - f.Width) / 2, inset),
-            Place::Top => ((width - f.Width) / 2, inset),
+            Place::Top => (width - f.Width - inset, inset),
         };
         let from = D3D12_TEXTURE_COPY_LOCATION {
             // SAFETY: a borrowed pointer the location never releases.
