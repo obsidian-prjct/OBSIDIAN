@@ -454,10 +454,10 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     match (first, second) {
         (
             "obsidian.exe"
-            | "vodka.exe"
+            | "obsidian.exe"
             | "larp.exe"
             | "obsidian-launcher.exe"
-            | "vodka-launcher.exe"
+            | "obsidian-launcher.exe"
             | "LICENSE"
             | "README.md"
             | "CHANGELOG.md",
@@ -595,7 +595,7 @@ pub fn install_and_restart(
         // The configured folder might have changed during a long download.
         install::rollback_root(base, &current_exe, core_exe)?;
     }
-    let (_, installed_vodka_exe) =
+    let (_, installed_obsidian_exe) =
         install::apply(package, &install_dir, Some(&current_exe), |target| {
             emit_progress(
                 app,
@@ -620,7 +620,7 @@ pub fn install_and_restart(
             Ok(())
         })?;
     // Only a successful forward update may migrate a legacy runner.
-    if version.is_none() && installed_vodka_exe {
+    if version.is_none() && installed_obsidian_exe {
         if let Ok(mut cfg) = Config::load(base)
             && crate::config::migrate_core_exe(&mut cfg.paths, Some(&install_dir))
         {
@@ -637,8 +637,8 @@ mod tests {
     #[test]
     fn cleanup_leaves_unrelated_backups_and_runners_untouched() {
         let folder = tempfile::tempdir().unwrap();
-        let old = folder.path().join("vodka-launcher.exe.old");
-        let runner = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;";
+        let old = folder.path().join("obsidian-launcher.exe.old");
+        let runner = b"MZ...obsidian-BUILD-ID:123456789abc-20261212000000;";
         for data in [b"manual backup".as_slice(), runner.as_slice()] {
             fs::write(&old, data).unwrap();
             cleanup_backup(&old);
@@ -688,15 +688,15 @@ mod tests {
     #[test]
     fn release_allowlist_excludes_win32_aliases() {
         for path in [
-            "vodka.exe.",
-            "vodka-launcher.exe ",
+            "obsidian.exe.",
+            "obsidian-launcher.exe ",
             "scripts/get-runtimes.ps1:stream",
             "scripts./get-runtimes.ps1",
             "scripts/get-runtimes.ps1.",
             "scripts/NUL",
             "licenses/CONOUT$",
             "scripts/COM1.txt",
-            "scripts/.. /vodka.exe",
+            "scripts/.. /obsidian.exe",
             "shader-replace/0123456789abcdef.pixel.dxil ",
             "shader-replace/LPT9.dxil",
             "shader-replace/0123456789abcdef.pixel.dxil::$DATA",
@@ -794,7 +794,7 @@ mod tests {
             (Some("new"), None),
         ] {
             let dir = tempfile::tempdir().unwrap();
-            let exe = dir.path().join("vodka.exe");
+            let exe = dir.path().join("obsidian.exe");
             let readme = dir.path().join("README.md");
             fs::write(&exe, b"installed").unwrap();
             fs::write(&readme, b"original").unwrap();
@@ -804,11 +804,11 @@ mod tests {
             writer.start_file("README.md", options).unwrap();
             writer.write_all(b"update").unwrap();
             if let Some(bytes) = launcher {
-                writer.start_file("vodka-launcher.exe", options).unwrap();
+                writer.start_file("obsidian-launcher.exe", options).unwrap();
                 writer.write_all(bytes.as_bytes()).unwrap();
             }
             if let Some(bytes) = core {
-                writer.start_file("vodka.exe", options).unwrap();
+                writer.start_file("obsidian.exe", options).unwrap();
                 writer.write_all(bytes.as_bytes()).unwrap();
             }
             assert!(apply_archive(writer.finish().unwrap(), dir.path()).is_err());
@@ -820,14 +820,14 @@ mod tests {
     #[test]
     fn corrupt_late_zip_member_leaves_the_installed_release_untouched() {
         let dir = tempfile::tempdir().unwrap();
-        let core = dir.path().join("vodka.exe");
+        let core = dir.path().join("obsidian.exe");
         fs::write(&core, b"installed").unwrap();
         let mut writer = zip::ZipWriter::new(tempfile::tempfile().unwrap());
         let options =
             SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
         for name in [
-            "vodka.exe",
-            "vodka-launcher.exe",
+            "obsidian.exe",
+            "obsidian-launcher.exe",
             "scripts/get-runtimes.ps1",
         ] {
             writer.start_file(name, options).unwrap();
@@ -886,9 +886,9 @@ mod tests {
             let f = File::create(&zip_path).unwrap();
             let mut zw = zip::ZipWriter::new(f);
             let opts = SimpleFileOptions::default();
-            zw.start_file("vodka.exe", opts).unwrap();
+            zw.start_file("obsidian.exe", opts).unwrap();
             zw.write_all(b"NEW-OBSIDIAN-CORE").unwrap();
-            zw.start_file("vodka-launcher.exe", opts).unwrap();
+            zw.start_file("obsidian-launcher.exe", opts).unwrap();
             zw.write_all(b"NEW-LAUNCHER").unwrap();
             zw.start_file("shader-replace/0123456789abcdef.pixel.dxil", opts)
                 .unwrap();
@@ -901,12 +901,12 @@ mod tests {
             zw.finish().unwrap();
         }
 
-        let (launcher, installed_vodka) =
+        let (launcher, installed_obsidian) =
             apply_archive(File::open(&zip_path).unwrap(), dir.path()).unwrap();
-        assert!(installed_vodka);
+        assert!(installed_obsidian);
         assert_eq!(launcher.as_deref(), Some(b"NEW-LAUNCHER".as_slice()));
         assert_eq!(
-            fs::read(dir.path().join("vodka.exe")).unwrap(),
+            fs::read(dir.path().join("obsidian.exe")).unwrap(),
             b"NEW-OBSIDIAN-CORE"
         );
         assert_eq!(
