@@ -1079,7 +1079,7 @@ mod copy {
                     bottom: row + 1,
                     back: 1,
                 };
-                unsafe { list.CopyTextureRegion(&to, x + left, y + row, 0, &from, Some(&source)) };
+                unsafe { list.CopyTextureRegion(&to, x + left, y + row, 0, &from, Some(&source as *const D3D12_BOX)) };
             }
         } else {
             unsafe { list.CopyTextureRegion(&to, x, y, 0, &from, None) };
