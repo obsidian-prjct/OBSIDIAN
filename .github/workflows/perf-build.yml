@@ -33,6 +33,12 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Verify legacy branding is absent from source
+        run: |
+          $legacyHits = git grep -ni -I -E 'vodka' -- '*.rs' '*.ts' '*.tsx' '*.js' '*.json' '*.toml' '*.ps1' '*.yml' '*.yaml' '*.nsi' '*.sh' '*.css' '*.html'
+          if ($LASTEXITCODE -eq 0) { throw "Legacy branding remains in source files:`n$($legacyHits -join "`n")" }
+          if ($LASTEXITCODE -ne 1) { throw 'Could not complete the source branding scan.' }
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
