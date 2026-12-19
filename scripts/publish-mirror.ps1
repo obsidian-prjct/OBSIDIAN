@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-Copies a GitHub release of VODKA to the git.gtahub.st mirror (Forgejo), which the launcher's updater uses when GitHub is down.
+Copies a GitHub release of OBSIDIAN to the git.gtahub.st mirror (Forgejo), which the launcher's updater uses when GitHub is down.
 
 .DESCRIPTION
-Pushes main and all tags to https://git.gtahub.st/skuza/vodka, creates the release for -Tag with the
-GitHub release's title and notes (unless it exists), and uploads vodka-win64.zip and SHA256SUMS.txt
+Pushes main and all tags to https://git.gtahub.st/skuza/obsidian, creates the release for -Tag with the
+GitHub release's title and notes (unless it exists), and uploads obsidian-win64.zip and SHA256SUMS.txt
 from -Dist. The SHA-256 of the zip is checked against SHA256SUMS.txt before anything is uploaded.
 
 The token is read from the file named by -TokenFile or from $env:GTAHUB_TOKEN. It needs the scopes
@@ -20,7 +20,7 @@ param(
     [string]$Dist = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist'),
     [string]$TokenFile = '',
     [string]$Owner = 'skuza',
-    [string]$Repo = 'vodka'
+    [string]$Repo = 'obsidian'
 )
 $ErrorActionPreference = 'Stop'
 $token = if ($TokenFile) { (Get-Content -LiteralPath $TokenFile -Raw).Trim() } else { $env:GTAHUB_TOKEN }
@@ -29,8 +29,8 @@ $headers = @{ Authorization = "token $token" }
 $api = "https://git.gtahub.st/api/v1/repos/$Owner/$Repo"
 $root = Split-Path -Parent $PSScriptRoot
 
-$zip = Join-Path $Dist 'vodka-win64.zip'
-$setup = Join-Path $Dist 'VODKA-Setup.exe'
+$zip = Join-Path $Dist 'obsidian-win64.zip'
+$setup = Join-Path $Dist 'OBSIDIAN-Setup.exe'
 $sums = Join-Path $Dist 'SHA256SUMS.txt'
 foreach ($f in $zip, $sums) { if (-not (Test-Path -LiteralPath $f)) { throw "Missing $f" } }
 $sumsText = Get-Content -LiteralPath $sums -Raw
@@ -39,12 +39,12 @@ if ($sumsText -notmatch [regex]::Escape($hash)) { throw "SHA256SUMS.txt does not
 $assets = @($zip, $sums)
 if (Test-Path -LiteralPath $setup) {
     $setupHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLower()
-    if ($sumsText -notmatch [regex]::Escape($setupHash)) { throw "SHA256SUMS.txt does not list $setupHash for VODKA-Setup.exe" }
+    if ($sumsText -notmatch [regex]::Escape($setupHash)) { throw "SHA256SUMS.txt does not list $setupHash for OBSIDIAN-Setup.exe" }
     $assets = @($zip, $setup, $sums)
 }
 
 # Validate the source release before making any change on the mirror.
-$ghJson = gh release view $Tag -R skuza-oss/vodka --json tagName,name,body
+$ghJson = gh release view $Tag -R skuza-oss/obsidian --json tagName,name,body
 if ($LASTEXITCODE -ne 0 -or -not $ghJson) {
     throw "Could not read the GitHub release $Tag (gh exit $LASTEXITCODE)."
 }
