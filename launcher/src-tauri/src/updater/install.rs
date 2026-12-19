@@ -59,10 +59,10 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
 
         let is_executable = [
             "obsidian.exe",
-            "vodka.exe",
+            "obsidian.exe",
             "larp.exe",
             "obsidian-launcher.exe",
-            "vodka-launcher.exe",
+            "obsidian-launcher.exe",
         ]
         .iter()
         .any(|name| rel == Path::new(name));
@@ -78,11 +78,11 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
         if rel == Path::new("obsidian-launcher.exe") {
             launcher_bytes = Some(bytes);
             launcher_name = Some("obsidian-launcher.exe");
-        } else if rel == Path::new("vodka-launcher.exe") {
+        } else if rel == Path::new("obsidian-launcher.exe") {
             // Prefer the OBSIDIAN launcher if both names are present.
             if launcher_name.is_none() {
                 launcher_bytes = Some(bytes);
-                launcher_name = Some("vodka-launcher.exe");
+                launcher_name = Some("obsidian-launcher.exe");
             }
         } else {
             entries.push((rel, bytes));
@@ -91,8 +91,8 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
 
     let core_name = if paths.contains("obsidian.exe") {
         Some("obsidian.exe")
-    } else if paths.contains("vodka.exe") {
-        Some("vodka.exe")
+    } else if paths.contains("obsidian.exe") {
+        Some("obsidian.exe")
     } else if paths.contains("larp.exe") {
         Some("larp.exe")
     } else {
@@ -192,7 +192,7 @@ impl Change<'_> {
         // overwritten or removed. Only discard bytes this update installed.
         let parent = self.dest.parent().context("Missing update directory")?;
         let holding = tempfile::Builder::new()
-            .prefix(".vodka-undo-")
+            .prefix(".obsidian-undo-")
             .tempdir_in(parent)?;
         let path = holding.path().join("installed");
         move_to_vacant(&self.dest, &path)?;
@@ -277,7 +277,7 @@ fn retain_launcher(original: &Path, backups: &Path) -> Result<PathBuf> {
     } else {
         Some(
             tempfile::Builder::new()
-                .prefix(".vodka-restore-")
+                .prefix(".obsidian-restore-")
                 .tempdir_in(parent)?,
         )
     };
@@ -433,15 +433,15 @@ impl<'a> Journal<'a> {
     }
 }
 
-// Older packages always install vodka.exe. With a custom runner name they
+// Older packages always install obsidian.exe. With a custom runner name they
 // would leave the configured runtime unchanged and downgrade only the launcher.
 // Read the saved path without Config::load, which may migrate and rewrite it.
 pub(super) fn rollback_root(base: &Path, current: &Path, selected: &Path) -> Result<PathBuf> {
     let current_name = current.file_name().and_then(|n| n.to_str());
 
     let adjacent_name =
-        if current_name.is_some_and(|n| n.eq_ignore_ascii_case("vodka-launcher.exe")) {
-            "vodka.exe"
+        if current_name.is_some_and(|n| n.eq_ignore_ascii_case("obsidian-launcher.exe")) {
+            "obsidian.exe"
         } else {
             "obsidian.exe"
         };
@@ -454,9 +454,9 @@ pub(super) fn rollback_root(base: &Path, current: &Path, selected: &Path) -> Res
 
     ensure!(
         core.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-            n.eq_ignore_ascii_case("obsidian.exe") || n.eq_ignore_ascii_case("vodka.exe")
+            n.eq_ignore_ascii_case("obsidian.exe") || n.eq_ignore_ascii_case("obsidian.exe")
         }),
-        "Select the OBSIDIAN runtime executable (obsidian.exe or legacy vodka.exe)"
+        "Select the OBSIDIAN runtime executable (obsidian.exe or legacy obsidian.exe)"
     );
 
     crate::config::validate_path("larpExe", &core)?;
@@ -503,7 +503,7 @@ pub(super) fn apply(
 ) -> Result<(Option<Vec<u8>>, bool)> {
     let mut journal = Journal {
         backups: tempfile::Builder::new()
-            .prefix(".vodka-restore-")
+            .prefix(".obsidian-restore-")
             .tempdir_in(root)?,
         changed: Vec::new(),
         created: Vec::new(),
@@ -555,7 +555,7 @@ mod tests {
     fn package() -> Package {
         Package {
             entries: vec![
-                ("vodka.exe".into(), b"new core".to_vec()),
+                ("obsidian.exe".into(), b"new core".to_vec()),
                 ("scripts/get-runtimes.ps1".into(), b"new script".to_vec()),
                 (
                     "shader-replace/0123456789abcdef.pixel.dxil".into(),
@@ -563,7 +563,7 @@ mod tests {
                 ),
             ],
             launcher: Some(b"new launcher".to_vec()),
-            launcher_name: Some("vodka-launcher.exe"),
+            launcher_name: Some("obsidian-launcher.exe"),
             paired_runtime: true,
         }
     }
@@ -572,9 +572,9 @@ mod tests {
     fn rollback_targets_the_configured_core_without_migrating_settings() {
         let dir = tempfile::tempdir().unwrap();
         let base = dir.path();
-        let current = base.join("vodka-launcher.exe");
-        let sibling = base.join("vodka.exe");
-        let chosen = base.join("separate/vodka.exe");
+        let current = base.join("obsidian-launcher.exe");
+        let sibling = base.join("obsidian.exe");
+        let chosen = base.join("separate/obsidian.exe");
         let other = base.join("game.exe");
         fs::create_dir(base.join("separate")).unwrap();
         for path in [&sibling, &chosen, &other] {
@@ -582,7 +582,7 @@ mod tests {
         }
         assert_eq!(rollback_root(base, &current, Path::new("")).unwrap(), base);
         assert!(rollback_root(base, &current, &other).is_err());
-        assert!(rollback_root(base, &current, Path::new("vodka.exe")).is_err());
+        assert!(rollback_root(base, &current, Path::new("obsidian.exe")).is_err());
         let file = base.join("launcher-config.json");
         let mut before = b"\xef\xbb\xbf".to_vec();
         serde_json::to_writer(
@@ -641,7 +641,7 @@ mod tests {
         let root = dir.path();
         let current = root.join("portable.exe");
         let canonical = root.join(package().launcher_name.unwrap_or("obsidian-launcher.exe"));
-        let core = root.join("vodka.exe");
+        let core = root.join("obsidian.exe");
         let shaders = root.join("shader-replace");
         fs::write(&current, b"portable").unwrap();
         fs::write(&canonical, b"installed").unwrap();
@@ -655,14 +655,14 @@ mod tests {
         assert!(error.to_string().contains("Not a directory"));
         assert_eq!(fs::read(&shaders).unwrap(), b"obstruction");
         fs::remove_file(&shaders).unwrap();
-        assert!(attempt().unwrap_err().to_string().contains("vodka.exe"));
+        assert!(attempt().unwrap_err().to_string().contains("obsidian.exe"));
         assert_eq!(fs::read(&core).unwrap(), b"original");
         drop(locked);
 
         let locked = deny_rename(&canonical);
         for _ in 0..2 {
             let err = attempt().unwrap_err();
-            assert!(err.to_string().contains("vodka-launcher.exe"));
+            assert!(err.to_string().contains("obsidian-launcher.exe"));
             assert_eq!(fs::read(&core).unwrap(), b"original");
             assert_eq!(fs::read(&canonical).unwrap(), b"installed");
             assert_eq!(fs::read(&current).unwrap(), b"portable");
@@ -682,7 +682,7 @@ mod tests {
     #[test]
     fn missing_staged_file_after_backup_restores_the_original() {
         let dir = tempfile::tempdir().unwrap();
-        let dest = dir.path().join("vodka.exe");
+        let dest = dir.path().join("obsidian.exe");
         fs::write(&dest, b"original").unwrap();
         let mut journal = Journal {
             backups: tempfile::tempdir_in(dir.path()).unwrap(),
@@ -720,7 +720,7 @@ mod tests {
     fn failed_launch_preserves_files_replaced_by_another_process() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        let current = root.join("vodka-launcher.exe");
+        let current = root.join("obsidian-launcher.exe");
         let script = root.join("scripts/get-runtimes.ps1");
         let shader = root.join("shader-replace/0123456789abcdef.pixel.dxil");
         fs::write(&current, b"original launcher").unwrap();
@@ -743,7 +743,7 @@ mod tests {
                 entry
                     .file_name()
                     .to_string_lossy()
-                    .starts_with(".vodka-restore-")
+                    .starts_with(".obsidian-restore-")
             })
             .unwrap();
         assert!(
@@ -763,10 +763,10 @@ mod tests {
     fn rollback_accepts_an_already_removed_new_file() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        let current = root.join("vodka-launcher.exe");
+        let current = root.join("obsidian-launcher.exe");
         fs::write(&current, b"old").unwrap();
         let err = apply(package(), root, Some(&current), |_| {
-            fs::remove_file(root.join("vodka.exe"))?;
+            fs::remove_file(root.join("obsidian.exe"))?;
             bail!("launch failed")
         })
         .unwrap_err();
@@ -788,11 +788,11 @@ mod tests {
     fn check_blocked_restore(separate: bool, lock_original: bool) {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        let core = root.join("vodka.exe");
+        let core = root.join("obsidian.exe");
         let portable = tempfile::tempdir().unwrap();
         let launcher_dir = if separate { portable.path() } else { root };
-        let current = launcher_dir.join("vodka-launcher.exe");
-        let previous = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;launcher-config.json";
+        let current = launcher_dir.join("obsidian-launcher.exe");
+        let previous = b"MZ...obsidian-BUILD-ID:123456789abc-20261212000000;launcher-config.json";
         fs::write(&current, previous).unwrap();
         fs::write(&core, b"original").unwrap();
         let mut locks = None;
@@ -837,9 +837,9 @@ mod tests {
             let current = root.join("renamed.exe");
             let old = append_suffix(&current, ".old");
             let original = [
-                "vodka.exe",
+                "obsidian.exe",
                 "renamed.exe",
-                "vodka-launcher.exe",
+                "obsidian-launcher.exe",
                 "shader-replace/adc5c689b0552cc2.mesh.dxil",
                 "mods/sample.dll",
                 "cache/file",
@@ -883,7 +883,7 @@ mod tests {
     fn successful_install_preserves_unrelated_shader_and_user_state() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        let current = root.join("vodka-launcher.exe");
+        let current = root.join("obsidian-launcher.exe");
         fs::write(&current, b"old launcher").unwrap();
         let custom = [
             "shader-replace/1111222233334444.pixel.dxil",
@@ -932,8 +932,8 @@ mod tests {
         // Keep the fixture hermetic: validate the launch target, never run it.
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        let current = root.join("vodka-launcher.exe");
-        let core = root.join("vodka.exe");
+        let current = root.join("obsidian-launcher.exe");
+        let core = root.join("obsidian.exe");
         fs::write(&current, b"previous launcher").unwrap();
         fs::write(&core, b"previous runtime").unwrap();
         let config = root.join("launcher-config.json");
