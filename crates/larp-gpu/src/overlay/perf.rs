@@ -961,7 +961,7 @@ mod sampler {
 
         #[test]
         fn headline_uses_a_second_even_when_the_graph_holds_less() {
-            let mut s = Sampler::new(Size::Simple as u32, Instant::now());
+            let mut s = Sampler::new(Size::Full as u32, Instant::now());
             // A 100 ms outlier immediately before the window must stay out.
             s.minute.push_back(100.0);
             s.minute.extend([10.0; 40]);
