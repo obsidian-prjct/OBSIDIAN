@@ -92,10 +92,10 @@ function Find-Makensis {
     throw 'NSIS makensis.exe could not be found. Install NSIS, set MAKENSIS, or pass -SkipInstaller.'
 }
 
-# The build IDs (`obsidian-BUILD-ID:<commit12>-<yyyyMMddHHmmss>;`) found in an executable's bytes.
+# The build IDs (`OBSIDIAN-BUILD-ID:<commit12>-<yyyyMMddHHmmss>;`) found in an executable's bytes.
 function Get-BuildIds([byte[]]$Bytes) {
     $text = [Text.Encoding]::GetEncoding(28591).GetString($Bytes)
-    @([regex]::Matches($text, 'obsidian-BUILD-ID:([0-9a-f]{12}-\d{14});') | ForEach-Object { $_.Groups[1].Value } |
+    @([regex]::Matches($text, 'OBSIDIAN-BUILD-ID:([0-9a-f]{12}-\d{14});') | ForEach-Object { $_.Groups[1].Value } |
         Select-Object -Unique)
 }
 
@@ -231,7 +231,7 @@ if ($SkipBuild) {
         CARGO_TARGET_DIR = $TargetDir
         CARGO_PROFILE_RELEASE_LTO = 'fat'
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '1'
-        obsidian_BUILD_ID = $buildId
+        OBSIDIAN_BUILD_ID = $buildId
     } { cargo build --release --locked -p larp --target $targetTriple }
 
     # Embed the web UI built above.
@@ -239,7 +239,7 @@ if ($SkipBuild) {
         RUSTFLAGS = $null
         CARGO_ENCODED_RUSTFLAGS = $null
         CARGO_TARGET_DIR = $launcherTargetDir
-        obsidian_BUILD_ID = $buildId
+        OBSIDIAN_BUILD_ID = $buildId
     } { cargo build --release --locked }
 }
 
