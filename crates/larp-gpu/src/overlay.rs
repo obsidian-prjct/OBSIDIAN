@@ -860,6 +860,7 @@ mod copy {
         buffer: ID3D12Resource,
         footprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT,
         inset: u32,
+        radius: u32,
     }
 
     /// Between the corner's panel and the output's edges, before scaling.
@@ -931,6 +932,7 @@ mod copy {
         format: DXGI_FORMAT,
         texel: Texel,
         inset: u32,
+        radius: u32,
     ) -> Option<Prepared> {
         let pitch = (u64::from(picture.width) * texel.bytes() as u64)
             .next_multiple_of(u64::from(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT));
@@ -947,7 +949,7 @@ mod copy {
         };
         // SAFETY: the new mapped buffer holds pitch bytes for each row.
         unsafe { encode(picture, texel, data, pitch as usize) };
-        Some(Prepared { buffer, footprint, inset })
+        Some(Prepared { buffer, footprint, inset, radius: radius.min(picture.width.min(picture.height) / 2) })
     }
 
     pub(super) fn prepare_corner(panel: &Panel, output: Output) -> Option<Prepared> {
@@ -955,7 +957,7 @@ mod copy {
         let format = output.format;
         let look = corner_look(panel, output)?;
         let picture = raster(panel, look);
-        prepare(host, &picture, format, texel(format)?, look.px(CORNER_INSET))
+        prepare(host, &picture, format, texel(format)?, look.px(CORNER_INSET), look.px(18))
     }
 
     /// Records into `list` the copies of the panels shown into `back` (in
@@ -1016,7 +1018,8 @@ mod copy {
             let look = look_of(&panel)?;
             let picture = raster(&panel, look);
             let inset = if place == Place::Middle { 0 } else { look.px(CORNER_INSET) };
-            d.panel = Some(prepare(host, &picture, format, texel, inset)?);
+            let radius = if place == Place::Corner { look.px(18) } else { 0 };
+            d.panel = Some(prepare(host, &picture, format, texel, inset, radius)?);
             d.number = number;
         }
         record_prepared(list, back, width, height, place, d.panel.as_ref()?)
@@ -1030,7 +1033,7 @@ mod copy {
         place: Place,
         panel: &Prepared,
     ) -> Option<ID3D12Resource> {
-        let Prepared { buffer, footprint, inset } = panel;
+        let Prepared { buffer, footprint, inset, radius } = panel;
         let inset = *inset;
         let f = footprint.Footprint;
         if f.Width + inset > width || f.Height + inset > height {
@@ -1038,7 +1041,7 @@ mod copy {
         }
         let (x, y) = match place {
             Place::Middle => ((width - f.Width) / 2, (height - f.Height) / 2),
-            Place::Corner => (inset, inset),
+            Place::Corner => ((width - f.Width) / 2, inset),
             Place::Top => ((width - f.Width) / 2, inset),
         };
         let from = D3D12_TEXTURE_COPY_LOCATION {
@@ -1054,9 +1057,33 @@ mod copy {
             Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 },
         };
         // SAFETY: an open list; the back buffer is a copy destination and
-        // holds the footprint at (x, y); the caller keeps the buffer until
-        // the list has run.
-        unsafe { list.CopyTextureRegion(&to, x, y, 0, &from, None) };
+        // holds the copied rows at (x, y); the caller keeps the buffer until
+        // the list has run. The rounded island is copied a row at a time so
+        // its corners leave the game's pixels untouched (no alpha blend).
+        if *radius > 0 {
+            let r = *radius;
+            for row in 0..f.Height {
+                let edge = row.min(f.Height - 1 - row);
+                let inset_x = if edge >= r {
+                    0
+                } else {
+                    let dy = r.saturating_sub(edge) as f32;
+                    (r as f32 - (r as f32 * r as f32 - dy * dy).max(0.0).sqrt()).round() as u32
+                };
+                let left = inset_x.min(f.Width / 2);
+                let source = D3D12_BOX {
+                    left,
+                    top: row,
+                    front: 0,
+                    right: f.Width - left,
+                    bottom: row + 1,
+                    back: 1,
+                };
+                unsafe { list.CopyTextureRegion(&to, x + left, y + row, 0, &from, Some(&source)) };
+            }
+        } else {
+            unsafe { list.CopyTextureRegion(&to, x, y, 0, &from, None) };
+        }
         Some(buffer.clone())
     }
 
