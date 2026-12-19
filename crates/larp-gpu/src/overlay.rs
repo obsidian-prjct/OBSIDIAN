@@ -211,6 +211,7 @@ struct PipelineOverlayState {
     rate: Option<f64>,
     expanded: bool,
     panel: Option<Panel>,
+    panel_at: Option<std::time::Instant>,
 }
 
 static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverlayState {
@@ -220,6 +221,7 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     rate: None,
     expanded: false,
     panel: None,
+    panel_at: None,
 });
 
 fn pipeline_eta(seconds: f64) -> String {
@@ -273,7 +275,9 @@ fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
         x >= 1.0 - 560.0 / width.max(1) as f32 && x <= 1.0
             && y >= 0.0 && y <= 280.0 / height.max(1) as f32
     });
+    let was_expanded = state.expanded;
     state.expanded = if state.expanded { expanded_hover } else { compact_hover };
+    let mode_changed = was_expanded != state.expanded;
 
     let percent = (done as f64 * 100.0 / total as f64).round().clamp(0.0, 100.0) as u64;
     let rate = state.rate;
@@ -328,11 +332,14 @@ fn update_pipeline_overlay(cursor: Option<[f32; 2]>, width: u32, height: u32) {
         }
     };
     let changed = state.panel.as_ref() != Some(&panel);
-    if changed {
+    let redraw_due = state.panel_at.is_none_or(|at| now.duration_since(at).as_millis() >= 250);
+    let redraw = changed && (mode_changed || redraw_due);
+    if redraw {
         state.panel = Some(panel.clone());
+        state.panel_at = Some(now);
     }
     drop(state);
-    if changed {
+    if redraw {
         show_at_top(panel);
     }
 }
