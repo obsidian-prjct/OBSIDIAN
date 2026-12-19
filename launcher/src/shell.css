@@ -13,6 +13,14 @@
  * ============================================================================ */
 
 @font-face {
+  font-family: "Carbon Block";
+  src: url(../../assets/fonts/CarbonBlock.ttf) format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
   font-family: Archivo;
   src: url(./fonts/archivo-latin.woff2) format("woff2");
   font-weight: 100 900;
@@ -31,8 +39,8 @@
 }
 
 :root {
-  --font-sans: Archivo, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: Archivo, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Carbon Block", Archivo, "Segoe UI", system-ui, sans-serif;
+  --font-display: "Carbon Block", Archivo, "Segoe UI", system-ui, sans-serif;
   --r: 8px;
   --r-in: 6px;
   --radius-xs: var(--r-in);
