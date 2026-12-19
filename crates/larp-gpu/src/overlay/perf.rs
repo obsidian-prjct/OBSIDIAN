@@ -734,7 +734,7 @@ mod sampler {
             if n > 0 {
                 let rate = format!("{:.0}", n as f32 * 1000.0 / sum);
                 let mut after = rate.chars().count() as u16 * 2 + 1;
-                head.push(span(0, rate, Tone::Rgb(super::OBSIDIAN_HIGHLIGHT)));
+                head.push(span(0, rate, Tone::Rgb(super::super::OBSIDIAN_HIGHLIGHT)));
                 if let Some(shown) = shown {
                     let shown = format!("({shown:.0})");
                     let width = shown.chars().count() as u16;
@@ -750,7 +750,7 @@ mod sampler {
             let mut rows = vec![
                 Row {
                     band: Band::Title,
-                    spans: vec![span(0, "OBSIDIAN / PERFORMANCE", Tone::Rgb(super::OBSIDIAN_ACCENT))],
+                    spans: vec![span(0, "OBSIDIAN / PERFORMANCE", Tone::Rgb(super::super::OBSIDIAN_ACCENT))],
                 },
                 Row { band: Band::Head, spans: head },
             ];
