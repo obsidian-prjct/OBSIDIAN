@@ -638,7 +638,7 @@ mod tests {
     fn cleanup_leaves_unrelated_backups_and_runners_untouched() {
         let folder = tempfile::tempdir().unwrap();
         let old = folder.path().join("obsidian-launcher.exe.old");
-        let runner = b"MZ...obsidian-BUILD-ID:123456789abc-20261212000000;";
+        let runner = b"MZ...OBSIDIAN-BUILD-ID:123456789abc-20261212000000;";
         for data in [b"manual backup".as_slice(), runner.as_slice()] {
             fs::write(&old, data).unwrap();
             cleanup_backup(&old);
