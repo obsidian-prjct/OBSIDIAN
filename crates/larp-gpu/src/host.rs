@@ -9,7 +9,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
@@ -15632,7 +15632,7 @@ impl Host {
                 if state != D3D12_RESOURCE_STATE_COPY_DEST {
                     to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
                 }
-                crate::overlay::record(self, list, &back, format, width, height)
+                crate::overlay::record(self, list, &back, format, width, height, cursor_client(p.hwnd))
             } else {
                 None
             };
@@ -15977,6 +15977,23 @@ fn window_gone(hwnd: HWND) {
 /// layer draws over the picture (`crate::overlay`). Asked as a thread that
 /// knows each monitor's DPI, whatever the process declared of itself (one
 /// that declared nothing is told 96 and a client area scaled to match).
+/// Current pointer position normalized to the presentation window's client area.
+pub(crate) fn cursor_client(hwnd: HWND) -> Option<[f32; 2]> {
+    let mut point = POINT { x: 0, y: 0 };
+    let mut rect = RECT::default();
+    // SAFETY: Win32 fills the point and client rectangle for this live window.
+    if unsafe { GetCursorPos(&mut point) }.as_bool()
+        && unsafe { ScreenToClient(hwnd, &mut point) }.as_bool()
+        && unsafe { GetClientRect(hwnd, &mut rect) }.as_bool()
+    {
+        let width = (rect.right - rect.left).max(1) as f32;
+        let height = (rect.bottom - rect.top).max(1) as f32;
+        Some([point.x as f32 / width, point.y as f32 / height])
+    } else {
+        None
+    }
+}
+
 pub(crate) fn shown_dpi() -> Option<(u32, u32)> {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
