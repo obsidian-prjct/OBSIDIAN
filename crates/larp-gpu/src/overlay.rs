@@ -222,7 +222,7 @@ impl Look {
 
     /// The corner HUD: compact, with enough breathing room for the new UI font.
     fn corner(scale: f32) -> Look {
-        Look { scale, margin: 16, row: 24, border: true }
+        Look { scale, margin: 20, row: 26, border: true }
     }
 
     /// A length before scaling, in the picture's pixels.
@@ -250,6 +250,11 @@ struct OverlayPalette {
     warn: [u8; 3],
     danger: [u8; 3],
 }
+
+/// Fixed OBSIDIAN brand colours used by the in-game HUD and pipeline banner.
+pub(crate) const OBSIDIAN_ACCENT: [u8; 3] = [0x89, 0x57, 0xe5];
+pub(crate) const OBSIDIAN_HIGHLIGHT: [u8; 3] = [0xb1, 0x8a, 0xff];
+pub(crate) const OBSIDIAN_MUTED: [u8; 3] = [0xb9, 0xa8, 0xd4];
 
 fn blend(a: [u8; 3], b: [u8; 3], t: f32) -> [u8; 3] {
     std::array::from_fn(|i| (f32::from(a[i]) + (f32::from(b[i]) - f32::from(a[i])) * t).round().clamp(0.0, 255.0) as u8)
@@ -548,6 +553,14 @@ fn raster(panel: &Panel, look: Look) -> Picture {
     let (width, height) = (px(w).max(1), px(h).max(1));
     let one = px(1).max(1);
     let mut pixels = vec![p.bg; (width * height) as usize];
+    // A restrained vertical sheen gives the opaque card a layered finish.
+    // Keep this CPU-side raster pass; the present path remains a texture copy.
+    for y in 0..height {
+        let t = 0.10 + 0.12 * (1.0 - y as f32 / height.max(1) as f32);
+        let shade = blend(p.bg, p.surface, t);
+        let start = (y * width) as usize;
+        pixels[start..start + width as usize].fill(shade);
+    }
     let mut fill = |x0: u32, y0: u32, x1: u32, y1: u32, colour: [u8; 3]| {
         let (x0, x1) = (x0.min(width), x1.min(width));
         for y in y0..y1.min(height) {
@@ -558,10 +571,10 @@ fn raster(panel: &Panel, look: Look) -> Picture {
         }
     };
     if look.border {
-        fill(0, 0, width, one, p.border_strong);
-        fill(0, height - one, width, height, p.border_strong);
-        fill(0, 0, one, height, p.border_strong);
-        fill(width - one, 0, width, height, p.border_strong);
+        fill(0, 0, width, one, p.border);
+        fill(0, height - one, width, height, p.border);
+        fill(0, 0, one, height, p.border);
+        fill(width - one, 0, width, height, p.border);
     }
     let mut y = top(panel, &look);
     // Text, drawn once the bands are down: column, top before scaling, the
@@ -850,7 +863,7 @@ mod copy {
     }
 
     /// Between the corner's panel and the output's edges, before scaling.
-    const CORNER_INSET: u32 = 16;
+    const CORNER_INSET: u32 = 28;
 
     /// Account for monitor DPI and stretching the back buffer into the
     /// window. Keep the original eighths at 100%. Sixteenths give exact
