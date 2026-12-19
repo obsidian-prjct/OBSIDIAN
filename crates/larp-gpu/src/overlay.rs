@@ -205,41 +205,19 @@ pub(crate) fn shown() -> bool {
 
 #[derive(Default)]
 struct PipelineOverlayState {
-    started: Option<std::time::Instant>,
-    last_at: Option<std::time::Instant>,
-    last_done: u64,
-    rate: Option<f64>,
-    rate_samples: u8,
     panel: Option<Panel>,
     panel_at: Option<std::time::Instant>,
 }
 
 static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverlayState {
-    started: None,
-    last_at: None,
-    last_done: 0,
-    rate: None,
-    rate_samples: 0,
     panel: None,
     panel_at: None,
 });
 
-fn pipeline_eta(seconds: f64) -> String {
-    if !seconds.is_finite() || seconds < 0.0 || seconds > 86_400.0 {
-        return "ETA unavailable".into();
-    }
-    let seconds = seconds.ceil() as u64;
-    if seconds < 60 {
-        format!("~{seconds}s")
-    } else {
-        format!("~{}m {:02}s", seconds / 60, seconds % 60)
-    }
-}
-
-/// Keep the pipeline HUD live while host PSOs are being loaded or compiled.
-/// It is a fixed, vertical status rail; it never reacts to mouse movement.
+/// Keep one percentage-only pipeline HUD visible while host PSOs are pending.
+/// Its layout is invariant: no progress meter, expanded mode, or mouse input.
 fn update_pipeline_overlay() {
-    let [made, loaded, making, waiting] = crate::pipeline::host_counts();
+    let [made, loaded, _making, waiting] = crate::pipeline::host_counts();
     if waiting == 0 {
         *PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner()) = PipelineOverlayState::default();
         hide_top();
@@ -249,37 +227,7 @@ fn update_pipeline_overlay() {
     let now = std::time::Instant::now();
     let done = made.saturating_add(loaded);
     let total = done.saturating_add(waiting).max(1);
-    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
-    if state.started.is_none() {
-        state.started = Some(now);
-        state.last_at = Some(now);
-        state.last_done = done;
-    } else if let Some(last_at) = state.last_at
-        && now.duration_since(last_at).as_secs_f64() >= 0.5
-    {
-        let elapsed = now.duration_since(last_at).as_secs_f64();
-        let delta = done.saturating_sub(state.last_done);
-        if delta > 0 && elapsed > 0.0 {
-            let instant_rate = delta as f64 / elapsed;
-            state.rate = Some(state.rate.map_or(instant_rate, |previous| previous * 0.85 + instant_rate * 0.15));
-            state.rate_samples = state.rate_samples.saturating_add(1);
-        }
-        state.last_at = Some(now);
-        state.last_done = done;
-    }
-
-    // A single fixed compact pipeline HUD; mouse position never affects it.
     let percent = (done as f64 * 100.0 / total as f64).round().clamp(0.0, 100.0) as u64;
-    let rate = state.rate;
-    let eta = if state.rate_samples < 3 {
-        "--".to_owned()
-    } else if let Some(rate) = rate.filter(|r| *r > 0.0) {
-        pipeline_eta(waiting as f64 / rate)
-    } else {
-        "--".to_owned()
-    };
-    // One immutable visual mode: title and percentage only. No progress
-    // meter, bar, expanded variant, or pointer-driven presentation.
     let panel = Panel {
         columns: 12,
         rows: vec![
@@ -287,6 +235,8 @@ fn update_pipeline_overlay() {
             Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Value }] },
         ],
     };
+
+    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
     let changed = state.panel.as_ref() != Some(&panel);
     let redraw_due = state.panel_at.is_none_or(|at| now.duration_since(at).as_millis() >= 250);
     let redraw = changed && redraw_due;
