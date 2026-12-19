@@ -753,7 +753,6 @@ mod sampler {
                 }
                 (n, sum) = (n + 1, sum + ms);
             }
-            let longest = self.times.iter().copied().fold(0.0f32, f32::max);
             let mut head = Vec::new();
             if n > 0 {
                 let rate = format!("{:.0}", n as f32 * 1000.0 / sum);
