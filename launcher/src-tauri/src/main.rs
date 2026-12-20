@@ -371,6 +371,7 @@ fn import_vodka(state: State<'_, Launcher>, source: PathBuf, data_dir: PathBuf) 
     reply(save_import::import_vodka(&source, &data_dir))
 }
 
+#[tauri::command]
 fn open_link(name: String) -> Reply<()> {
     reply((|| {
         let url = COMMUNITY_LINKS
