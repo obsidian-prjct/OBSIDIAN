@@ -340,21 +340,17 @@ fn update_pipeline_overlay() {
 
     // Compact portrait card: progress is communicated by the percentage and
     // matching real counters, not by the former horizontal meter strip.
-    let panel = Panel {
-        columns: 16,
-        rows: vec![
-            Row { band: Band::Title, spans: vec![Span { column: 0, text: "OBSIDIAN".into(), tone: Tone::Value }] },
-            Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: phase.into(), tone: phase_tone }] },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY {}/{}", completed_since_start, total), tone: Tone::Text }] },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: if game_loading_at.is_some() { eta.clone() } else { format!("ETA {eta}") }, tone: Tone::Dim }] },
-            if game_loading_at.is_some() {
-                Row { band: Band::Plain, spans: vec![Span { column: 0, text: "TYP 30-90s".into(), tone: Tone::Dim }] }
-            } else {
-                Row { band: Band::Plain, spans: Vec::new() }
-            },
-        ],
-    };
+    let mut rows = vec![
+        Row { band: Band::Title, spans: vec![Span { column: 0, text: "OBSIDIAN".into(), tone: Tone::Value }] },
+        Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
+        Row { band: Band::Plain, spans: vec![Span { column: 0, text: phase.into(), tone: phase_tone }] },
+        Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY {}/{}", completed_since_start, total), tone: Tone::Text }] },
+        Row { band: Band::Plain, spans: vec![Span { column: 0, text: if game_loading_at.is_some() { eta.clone() } else { format!("ETA {eta}") }, tone: Tone::Dim }] },
+    ];
+    if game_loading_at.is_some() {
+        rows.push(Row { band: Band::Plain, spans: vec![Span { column: 0, text: "TYP 30-90s".into(), tone: Tone::Dim }] });
+    }
+    let panel = Panel { columns: 16, rows };
 
     let changed = state.panel.as_ref() != Some(&panel);
     let redraw_due = state.panel_at.is_none_or(|at| now.duration_since(at).as_millis() >= 250);
