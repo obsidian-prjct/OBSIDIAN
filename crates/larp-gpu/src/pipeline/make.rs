@@ -1560,109 +1560,42 @@ fn finished() {
     }
 }
 
-/// `LARP_HIDE_PIPELINE_BANNER`: hides the top-of-screen "Compiling pipelines"
-/// progress banner while keeping startup holding and background compilation intact.
-fn hide_pipeline_banner() -> bool {
-    static HIDE: OnceLock<bool> = OnceLock::new();
-    *HIDE.get_or_init(|| {
-        std::env::var("LARP_HIDE_PIPELINE_BANNER").ok().is_some_and(|v| {
-            matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes")
-        })
-    })
-}
-
-/// Starts the thread that shows the queue's progress across the top of
-/// the picture while pipelines are being made, a bar and "made / of" for
-/// the batch since the queue was last empty (while the title is held, and
-/// later for a batch of [`SHOWN_FROM`] or more), and that ends the hold.
+/// Keeps the startup queue hold and worker-priority transition independent
+/// from presentation. The top-right HUD is owned only by overlay.rs.
 fn progress() {
-    /// A batch smaller than this after the hold is not shown: a handful
-    /// made in play would flash the bar.
-    const SHOWN_FROM: u64 = 10;
-    let banner = std::env::var("LARP_PIPELINE_BANNER").unwrap_or_default().trim().to_ascii_lowercase();
-    let hide_banner = hide_pipeline_banner() || matches!(banner.as_str(), "off" | "0");
-    let startup_only = banner == "startup";
-    let spawned = std::thread::Builder::new().name("larp-pipelines-progress".into()).spawn(move || {
-        // What was finished when the batch began, and since when the queue is empty.
-        let mut batch_from = FINISHED.load(Ordering::Relaxed);
-        let mut empty_since: Option<Instant> = None;
-        let mut shown: Option<(u64, u64)> = None;
-        loop {
-            std::thread::sleep(Duration::from_millis(250));
-            let waiting = WAITING.load(Ordering::Relaxed);
-            let made = FINISHED.load(Ordering::Relaxed).saturating_sub(batch_from);
-            let of = made + waiting;
-            let hold = HOLD.load(Ordering::Relaxed);
-            if waiting == 0 {
-                let since = *empty_since.get_or_insert_with(Instant::now);
-                if hold && LISTED_QUEUED.load(Ordering::Relaxed) && since.elapsed() >= HOLD_EMPTY {
-                    end_startup();
-                    sync_driver_compiler_priority(false);
-                    tracing::info!(
-                        made,
-                        skipped_with_blob = super::blobs::PASSED_OVER.load(Ordering::Relaxed),
-                        manifest_skipped = super::manifest::SKIPPED.load(Ordering::Relaxed),
-                        kept_compute = KEPT_COMPUTE.load(Ordering::Relaxed),
-                        kept_preloaded = KEPT_PRELOADED.load(Ordering::Relaxed),
-                        preload_ram_skipped = PRELOAD_RAM_SKIPPED.load(Ordering::Relaxed),
-                        "pipelines: startup queue drained, switching to steady workers"
-                    );
-                    super::shed_dxil();
-                }
-                if !HOLD.load(Ordering::Relaxed) {
-                    batch_from = FINISHED.load(Ordering::Relaxed);
-                    if shown.take().is_some() {
-                        crate::overlay::hide_top();
+    let spawned = std::thread::Builder::new()
+        .name("larp-pipelines-progress".into())
+        .spawn(move || {
+            let mut empty_since: Option<Instant> = None;
+            loop {
+                std::thread::sleep(Duration::from_millis(250));
+                let waiting = WAITING.load(Ordering::Relaxed);
+                let hold = HOLD.load(Ordering::Relaxed);
+                if waiting == 0 {
+                    let since = *empty_since.get_or_insert_with(Instant::now);
+                    if hold && LISTED_QUEUED.load(Ordering::Relaxed) && since.elapsed() >= HOLD_EMPTY {
+                        end_startup();
+                        sync_driver_compiler_priority(false);
+                        tracing::info!(
+                            made = super::blobs::MADE.load(Ordering::Relaxed),
+                            loaded = super::blobs::LOADED.load(Ordering::Relaxed),
+                            skipped_with_blob = super::blobs::PASSED_OVER.load(Ordering::Relaxed),
+                            manifest_skipped = super::manifest::SKIPPED.load(Ordering::Relaxed),
+                            kept_compute = KEPT_COMPUTE.load(Ordering::Relaxed),
+                            kept_preloaded = KEPT_PRELOADED.load(Ordering::Relaxed),
+                            preload_ram_skipped = PRELOAD_RAM_SKIPPED.load(Ordering::Relaxed),
+                            "pipelines: startup queue drained, switching to steady workers"
+                        );
+                        super::shed_dxil();
                     }
-                    continue;
+                } else {
+                    empty_since = None;
                 }
-            } else {
-                empty_since = None;
             }
-            let visible = !hide_banner && (hold || (!startup_only && of >= SHOWN_FROM));
-            if visible && shown != Some((made, of)) {
-                shown = Some((made, of));
-                crate::overlay::show_at_top(progress_panel(made, of));
-            } else if !visible && shown.take().is_some() {
-                crate::overlay::hide_top();
-            }
-        }
-    });
+        });
     if let Err(e) = spawned {
         tracing::warn!(error = %e, "pipelines: no thread for their progress, the title is not held at its menu");
         end_startup();
-    }
-}
-
-/// The progress panel: a compact OBSIDIAN preparation card with a
-/// distinct title, live compile count, percentage and violet progress track.
-fn progress_panel(made: u64, of: u64) -> crate::overlay::Panel {
-    use crate::overlay::{Band, Panel, Row, Span, Tone};
-    const COLUMNS: u16 = 48;
-    let percent = if of == 0 { 100 } else { (made.saturating_mul(100) / of).min(100) };
-    let count = format!("{made}/{of}  {percent:>3}%");
-    let filled = if of == 0 { u16::MAX } else { (made.saturating_mul(u64::from(u16::MAX)) / of) as u16 };
-    Panel {
-        columns: COLUMNS,
-        rows: vec![
-            Row {
-                band: Band::Title,
-                spans: vec![
-                    Span { column: 0, text: "OBSIDIAN / PIPELINE PREPARATION".into(), tone: Tone::Rgb(crate::overlay::OBSIDIAN_ACCENT) },
-                ],
-            },
-            Row {
-                band: Band::Plain,
-                spans: vec![
-                    Span { column: 0, text: "Compiling pipelines".into(), tone: Tone::Rgb(crate::overlay::OBSIDIAN_MUTED) },
-                    Span { column: COLUMNS - count.len() as u16, text: count, tone: Tone::Rgb(crate::overlay::OBSIDIAN_HIGHLIGHT) },
-                ],
-            },
-            Row {
-                band: Band::Meter { parts: vec![(filled, crate::overlay::OBSIDIAN_ACCENT)], mark: None, thick: 5 },
-                spans: Vec::new(),
-            },
-        ],
     }
 }
 
