@@ -359,6 +359,19 @@ fn import_saves(state: State<'_, Launcher>, source: PathBuf, data_dir: PathBuf) 
 }
 
 #[tauri::command]
+#[tauri::command]
+fn import_vodka(state: State<'_, Launcher>, source: PathBuf, data_dir: PathBuf) -> Reply<String> {
+    let _operation = state
+        .operations
+        .try_lock()
+        .map_err(|_| "Another launcher operation is in progress".to_owned())?;
+    let _settings = state.settings_io.lock().unwrap();
+    if state.runner.busy() {
+        return Err("Stop the current operation before importing VODKA data.".into());
+    }
+    reply(save_import::import_vodka(&source, &data_dir))
+}
+
 fn open_link(name: String) -> Reply<()> {
     reply((|| {
         let url = COMMUNITY_LINKS
@@ -602,6 +615,7 @@ fn main() {
             pc_fix,
             find_saves,
             import_saves,
+            import_vodka,
         ])
         .run(tauri::generate_context!())
         .expect("LARP Launcher failed to start");
