@@ -281,6 +281,64 @@ pub fn save(data_dir: &Path, changes: &Values) -> Result<Values> {
     Ok(parse(&after))
 }
 
+/// Whether a regular VODKA/legacy data root contains a settings file we can read.
+pub fn has_importable_settings(data_dir: &Path) -> bool {
+    [path(data_dir), legacy_path(data_dir)].iter().any(|candidate| {
+        fs::symlink_metadata(candidate).is_ok_and(|metadata| {
+            metadata.is_file() && !metadata.file_type().is_symlink()
+        })
+    })
+}
+
+/// Import only settings understood by this OBSIDIAN build. The source remains read-only;
+/// existing OBSIDIAN settings are backed up before compatible values are merged.
+pub fn import_from(source_data_dir: &Path, target_data_dir: &Path) -> Result<usize> {
+    let source = [path(source_data_dir), legacy_path(source_data_dir)]
+        .into_iter()
+        .find(|candidate| {
+            fs::symlink_metadata(candidate).is_ok_and(|metadata| {
+                metadata.is_file() && !metadata.file_type().is_symlink()
+            })
+        })
+        .context("No regular VODKA settings.ini file was found")?;
+    let source_text = fs::read_to_string(&source)
+        .with_context(|| format!("Reading VODKA settings from {}", source.display()))?;
+    let imported = parse(&source_text);
+    ensure!(
+        !imported.is_empty(),
+        "The VODKA settings file contains no settings compatible with this OBSIDIAN version"
+    );
+
+    let destination = path(target_data_dir);
+    let previous = if destination.exists() {
+        Some(destination.clone())
+    } else if legacy_path(target_data_dir).exists() {
+        Some(legacy_path(target_data_dir))
+    } else {
+        None
+    };
+    if let Some(previous) = previous {
+        let metadata = fs::symlink_metadata(&previous)?;
+        ensure!(
+            metadata.is_file() && !metadata.file_type().is_symlink(),
+            "Refusing to replace a non-regular OBSIDIAN settings file"
+        );
+        let parent = destination.parent().context("Settings destination has no parent")?;
+        fs::create_dir_all(parent)?;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let backup = parent.join(format!("settings.ini.backup-{stamp}"));
+        fs::copy(&previous, &backup)
+            .with_context(|| format!("Backing up OBSIDIAN settings to {}", backup.display()))?;
+    }
+
+    let count = imported.len();
+    save(target_data_dir, &imported)?;
+    Ok(count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
