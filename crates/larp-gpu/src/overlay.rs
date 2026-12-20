@@ -212,6 +212,7 @@ struct PipelineOverlayState {
     last_loaded: u64,
     last_loaded_at: Option<std::time::Instant>,
     idle_since: Option<std::time::Instant>,
+    game_loading_at: Option<std::time::Instant>,
 }
 
 static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverlayState {
@@ -222,12 +223,35 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     last_loaded: 0,
     last_loaded_at: None,
     idle_since: None,
+    game_loading_at: None,
 });
 
 /// Keep phase changes and short gaps between preparation batches from
 /// repeatedly replacing or removing the HUD.
 const PIPELINE_PHASE_HOLD: std::time::Duration = std::time::Duration::from_secs(4);
 const PIPELINE_IDLE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Called after the title's render-phase barrier and all host pipelines are ready.
+pub fn pipeline_game_loading_started() {
+    let now = std::time::Instant::now();
+    let [made, loaded, _, _] = crate::pipeline::host_counts();
+    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
+    if state.started_at.is_none() {
+        state.started_at = Some(now);
+        state.started_done = made.saturating_add(loaded);
+        state.last_loaded = loaded;
+    }
+    state.game_loading_at = Some(now);
+    state.idle_since = None;
+}
+
+/// Called on the title's first real in-game simulation tick.
+pub fn pipeline_game_started() {
+    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
+    *state = PipelineOverlayState::default();
+    drop(state);
+    hide_top();
+}
 
 /// The sole owner of the compact top-right pipeline HUD. Cache reads take
 /// visual priority over fresh compilation when both happen in the same phase.
@@ -249,7 +273,8 @@ fn update_pipeline_overlay() {
         state.last_loaded = loaded;
     }
 
-    if pending == 0 {
+    let game_loading_at = state.game_loading_at;
+    if pending == 0 && game_loading_at.is_none() {
         let idle_since = *state.idle_since.get_or_insert(now);
         if now.duration_since(idle_since) >= PIPELINE_IDLE_GRACE {
             *state = PipelineOverlayState::default();
@@ -268,13 +293,16 @@ fn update_pipeline_overlay() {
 
     let completed_since_start = done.saturating_sub(state.started_done);
     let total = completed_since_start.saturating_add(pending).max(1);
-    let percent = if pending == 0 {
+    let percent = if pending == 0 || game_loading_at.is_some() {
         100
     } else {
         (completed_since_start.saturating_mul(100) / total).min(99)
     };
     let elapsed = now.duration_since(state.started_at.unwrap_or(now)).as_secs_f64();
-    let eta = if pending == 0 {
+    let eta = if let Some(started) = game_loading_at {
+        let seconds = now.duration_since(started).as_secs();
+        format!("LOAD {:02}:{:02}", seconds / 60, seconds % 60)
+    } else if pending == 0 {
         "READY".to_owned()
     } else if elapsed >= 1.0 && completed_since_start > 0 {
         let rate = completed_since_start as f64 / elapsed;
@@ -293,14 +321,16 @@ fn update_pipeline_overlay() {
     let loading_active = state
         .last_loaded_at
         .is_some_and(|at| now.duration_since(at) <= PIPELINE_PHASE_HOLD);
-    let phase = if pending == 0 {
+    let phase = if game_loading_at.is_some() {
+        "GAME LOADING"
+    } else if pending == 0 {
         "READY"
     } else if loading_active {
         "LOADING"
     } else {
         "COMPILING"
     };
-    let phase_tone = if pending == 0 {
+    let phase_tone = if pending == 0 || game_loading_at.is_some() {
         Tone::Now
     } else if loading_active {
         Tone::Now
@@ -317,7 +347,12 @@ fn update_pipeline_overlay() {
             Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
             Row { band: Band::Plain, spans: vec![Span { column: 0, text: phase.into(), tone: phase_tone }] },
             Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY {}/{}", completed_since_start, total), tone: Tone::Text }] },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("ETA {eta}"), tone: Tone::Dim }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: if game_loading_at.is_some() { eta.clone() } else { format!("ETA {eta}") }, tone: Tone::Dim }] },
+            if game_loading_at.is_some() {
+                Row { band: Band::Plain, spans: vec![Span { column: 0, text: "TYP 30-90s".into(), tone: Tone::Dim }] }
+            } else {
+                Row { band: Band::Plain, spans: Vec::new() }
+            },
         ],
     };
 
