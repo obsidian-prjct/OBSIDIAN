@@ -237,7 +237,7 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
 /// Keep short gaps between preparation batches from removing the HUD.
 const PIPELINE_IDLE_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Called immediately before the title builds its render phases.
+/// Called when the first startup pipeline is created.
 pub fn pipeline_initialization_started() {
     let now = std::time::Instant::now();
     let [made, loaded, _, _] = crate::pipeline::host_counts();
@@ -397,15 +397,13 @@ fn update_pipeline_overlay() {
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("STAGE {percent}/100"), tone: Tone::Text }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: {
             let (init_done, init_total) = state.initialization_counts.unwrap_or((completed_since_start, total));
-            format!("I {init_done}/{init_total}")
+            format!("INIT {init_done}/{init_total}")
         }, tone: Tone::Text }] },
-        Row { band: Band::Plain, spans: vec![Span { column: 0, text: if state.initialization_done { format!("P {completed_since_start}/{total}") } else { "PIPE --".into() }, tone: Tone::Text }] },
+        Row { band: Band::Plain, spans: vec![Span { column: 0, text: if state.initialization_done { format!("PIPE {completed_since_start}/{total}") } else { "PIPE --".into() }, tone: Tone::Text }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: if game_loading_at.is_some() { eta.clone() } else { format!("ETA {eta}") }, tone: Tone::Dim }] },
+        Row { band: Band::Plain, spans: vec![Span { column: 0, text: "GAME 30-90s".into(), tone: Tone::Dim }] },
     ];
-    if game_loading_at.is_some() {
-        rows.push(Row { band: Band::Plain, spans: vec![Span { column: 0, text: "TYP 30-90s".into(), tone: Tone::Dim }] });
-    }
-    let panel = Panel { columns: 16, rows };
+    let panel = Panel { columns: 20, rows };
 
     let changed = state.panel.as_ref() != Some(&panel);
     let redraw_due = state.panel_at.is_none_or(|at| now.duration_since(at).as_millis() >= 250);
