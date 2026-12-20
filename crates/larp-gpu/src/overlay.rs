@@ -213,6 +213,7 @@ struct PipelineOverlayState {
     last_loaded_at: Option<std::time::Instant>,
     idle_since: Option<std::time::Instant>,
     initializing: bool,
+    initialization_done: bool,
     game_loading_at: Option<std::time::Instant>,
 }
 
@@ -225,6 +226,7 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     last_loaded_at: None,
     idle_since: None,
     initializing: false,
+    initialization_done: false,
     game_loading_at: None,
 });
 
@@ -243,6 +245,7 @@ pub fn pipeline_initialization_started() {
         started_done: made.saturating_add(loaded),
         last_loaded: loaded,
         initializing: true,
+        initialization_done: false,
         ..PipelineOverlayState::default()
     };
 }
@@ -254,6 +257,7 @@ pub fn pipeline_initialization_completed() {
     let [made, loaded, _, _] = crate::pipeline::host_counts();
     let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
     state.initializing = false;
+    state.initialization_done = true;
     state.started_at = Some(now);
     state.started_done = made.saturating_add(loaded);
     state.last_loaded = loaded;
@@ -329,8 +333,10 @@ fn update_pipeline_overlay() {
         0
     } else if pending == 0 || game_loading_at.is_some() {
         100
-    } else {
+    } else if state.initialization_done {
         80 + (completed_since_start.saturating_mul(20) / progress_total).min(19)
+    } else {
+        (completed_since_start.saturating_mul(100) / progress_total).min(99)
     };
     let elapsed = now.duration_since(state.started_at.unwrap_or(now)).as_secs_f64();
     let eta = if state.initializing {
