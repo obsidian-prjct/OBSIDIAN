@@ -3,6 +3,7 @@
 mod bindings;
 mod config;
 mod cpu;
+mod diagnostics;
 mod hardware;
 mod mods;
 mod pcsetup;
