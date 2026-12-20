@@ -472,6 +472,15 @@ fn open_logs(state: State<'_, Launcher>) -> Reply<()> {
 }
 
 #[tauri::command]
+fn open_diagnostics(data_dir: PathBuf) -> Reply<()> {
+    reply((|| {
+        let root = config::data_dir(&data_dir)?.join("diagnostics");
+        fs::create_dir_all(&root).context("Creating the ODS folder")?;
+        open_directory(&root)
+    })())
+}
+
+#[tauri::command]
 fn open_cache(path: PathBuf) -> Reply<()> {
     reply((|| {
         validate_path("cacheDir", &path)?;
@@ -603,6 +612,7 @@ fn main() {
             previous_releases,
             install_update,
             open_logs,
+            open_diagnostics,
             open_cache,
             list_mods,
             check_mods_dir,
