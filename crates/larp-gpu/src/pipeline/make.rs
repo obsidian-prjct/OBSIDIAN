@@ -1383,6 +1383,9 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
     static START: std::sync::Once = std::sync::Once::new();
     let lazy = lazy_pipelines();
     START.call_once(|| {
+        // Start the HUD with the first real pipeline creation, not later when
+        // the title enters render-phase construction.
+        crate::overlay::pipeline_initialization_started();
         if lazy {
             set_worker_phase(&HOLD, true);
             LISTED_QUEUED.store(true, Ordering::Relaxed);
