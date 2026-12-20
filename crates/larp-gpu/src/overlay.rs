@@ -230,8 +230,8 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
 
 /// Keep phase changes and short gaps between preparation batches from
 /// repeatedly replacing or removing the HUD.
-const PIPELINE_PHASE_HOLD: std::time::Duration = std::time::Duration::from_secs(4);
-const PIPELINE_IDLE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+const PIPELINE_PHASE_HOLD: std::time::Duration = std::time::Duration::from_secs(8);
+const PIPELINE_IDLE_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Called immediately before the title builds its render phases.
 pub fn pipeline_initialization_started() {
@@ -384,7 +384,7 @@ fn update_pipeline_overlay() {
         Row { band: Band::Title, spans: vec![Span { column: 0, text: "OBSIDIAN".into(), tone: Tone::Value }] },
         Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: phase.into(), tone: phase_tone }] },
-        Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY {percent}/100"), tone: Tone::Text }] },
+        Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("STAGE {percent}/100"), tone: Tone::Text }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: if state.initializing { "INIT 0/1".into() } else { format!("PIPE {}/{}", completed_since_start, total) }, tone: Tone::Text }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: if game_loading_at.is_some() { eta.clone() } else { format!("ETA {eta}") }, tone: Tone::Dim }] },
     ];
