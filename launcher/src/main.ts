@@ -2429,12 +2429,12 @@ function drawSettingsTabContent(): void {
           ${gameTabPathKeys.map(renderPathSettingRow).join('')}
           <div class="setting-row">
             <div class="setting-info">
-              <span class="setting-label">${tx('Coming from LarpCity?')}</span>
-              <p class="setting-desc">${tx('Bring your story saves over. Your current OBSIDIAN saves are backed up first, never deleted.')}</p>
+              <span class="setting-label">${tx('Are you coming from VODKA?')}</span>
+              <p class="setting-desc">${tx('Import compatible VODKA saves and game settings. VODKA files are only read and copied; they are never changed.')}</p>
             </div>
             <div class="setting-control-cell">
-              <button type="button" class="btn sm" data-action="show-saves">
-                ${icons.folder}<span>${tx('Import saves')}</span>
+              <button type="button" class="btn sm" data-action="import-vodka">
+                ${icons.folder}<span>${tx('Import VODKA data')}</span>
               </button>
             </div>
           </div>
@@ -4414,6 +4414,25 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'setup-apply-all':
       await applyAllSetupFixes()
       break
+    case 'import-vodka': {
+      const dataDir = config.paths.dataDir
+      if (!dataDir || setupBusy) break
+      const chosen = await open({ title: t('Select your VODKA installation or data folder'), directory: true, multiple: false })
+      if (typeof chosen === 'string') {
+        setupBusy = 'saves'
+        renderPane()
+        try {
+          const result = await invoke<string>('import_vodka', { source: chosen, dataDir })
+          setNotice(result)
+        } catch (error) {
+          setNotice(error, true)
+        } finally {
+          setupBusy = null
+          renderPane()
+        }
+      }
+      break
+    }
     case 'show-saves':
       if (pathStates.dataDir.state !== 'ok') {
         focusPath('dataDir')
