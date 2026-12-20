@@ -276,6 +276,7 @@ pub fn pipeline_game_loading_started() {
         state.last_loaded = loaded;
     }
     state.initializing = false;
+    state.initialization_done = true;
     state.game_loading_at = Some(now);
     state.idle_since = None;
 }
