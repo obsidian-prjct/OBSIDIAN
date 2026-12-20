@@ -44,7 +44,7 @@ jobs:
             throw "Source branding scan failed with git grep exit code $grepExitCode."
           }
 
-          # VODKA is permitted only in the explicit, read-only migration flow.
+          # The legacy product name is permitted only in the explicit, read-only migration flow.
           # All other legacy branding references remain prohibited.
           $migrationPaths = @(
             'launcher/src-tauri/src/main.rs',
