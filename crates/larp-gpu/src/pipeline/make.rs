@@ -58,7 +58,7 @@ enum PreloadNoDepthMode {
     /// RAM/commit headroom drops below the safety floor.
     Auto,
     /// Preload `drawn` + all `graphics_no_depth` (~73k PSOs, ~2 min startup)
-    /// guarded by the 4 GiB RAM floor (`force` lowers floor to 1.5 GiB).
+    /// guarded by the 3 GiB RAM floor (`force` lowers floor to 1.5 GiB).
     All,
     /// Preload `drawn` + all `graphics_no_depth` down to an emergency 1.5 GiB floor.
     Force,
@@ -110,9 +110,9 @@ fn preload_no_depth_mode() -> PreloadNoDepthMode {
 }
 
 /// Minimum free physical RAM and Windows commit headroom required to keep
-/// unseen `graphics_no_depth` PSOs resident (4 GiB in `Auto`/`All`).
+/// unseen `graphics_no_depth` PSOs resident (3 GiB in `Auto`/`All`).
 /// Drawn/bake/cull use 2 GiB. Only `Force` uses 1.5 GiB for all groups.
-const PRELOAD_UNSEEN_FLOOR_BYTES: u64 = 4 << 30;
+const PRELOAD_UNSEEN_FLOOR_BYTES: u64 = 3 << 30;
 const PRELOAD_DRAWN_FLOOR_BYTES: u64 = 2 << 30;
 const PRELOAD_ALL_FLOOR_BYTES: u64 = 1536 << 20;
 
@@ -157,7 +157,7 @@ fn retention(raw: &str) -> Retention {
 }
 
 // Tequila v0.2.0's recovery band applies only to opt-in extra PSOs. Keep
-// the preview's 4 GiB default and never go below the drawn-pipeline floor.
+// the preview's 3 GiB default and never go below the drawn-pipeline floor.
 fn retention_floor(raw: Option<&str>) -> u64 {
     raw.and_then(|s| s.trim().parse::<u64>().ok())
         .and_then(|mb| mb.checked_mul(1 << 20))
@@ -3007,7 +3007,9 @@ mod tests {
         );
         assert_eq!(preload_floor_for(PreloadNoDepthMode::Auto, TIER_NO_DEPTH_OTHER), None);
 
-        // All includes TIER_NO_DEPTH_OTHER at 4 GiB floor; Force lowers floor to 1.5 GiB.
+        assert_eq!(PRELOAD_UNSEEN_FLOOR_BYTES, 3 * GIB);
+
+        // All includes TIER_NO_DEPTH_OTHER at 3 GiB floor; Force lowers floor to 1.5 GiB.
         assert_eq!(
             preload_floor_for(PreloadNoDepthMode::All, TIER_NO_DEPTH_OTHER),
             Some(PRELOAD_UNSEEN_FLOOR_BYTES)
@@ -3024,8 +3026,8 @@ mod tests {
 
         // RAM headroom check enforces both commit and physical free RAM floors.
         assert!(headroom_allows_preload(Some((8 * GIB, 8 * GIB)), PRELOAD_UNSEEN_FLOOR_BYTES));
-        assert!(!headroom_allows_preload(Some((3 * GIB, 8 * GIB)), PRELOAD_UNSEEN_FLOOR_BYTES));
-        assert!(!headroom_allows_preload(Some((8 * GIB, 3 * GIB)), PRELOAD_UNSEEN_FLOOR_BYTES));
+        assert!(!headroom_allows_preload(Some((2 * GIB, 8 * GIB)), PRELOAD_UNSEEN_FLOOR_BYTES));
+        assert!(!headroom_allows_preload(Some((8 * GIB, 2 * GIB)), PRELOAD_UNSEEN_FLOOR_BYTES));
         assert!(headroom_allows_preload(None, PRELOAD_UNSEEN_FLOOR_BYTES));
     }
 }
