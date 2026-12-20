@@ -331,7 +331,7 @@ fn update_pipeline_overlay() {
         },
         Row {
             band: Band::Plain,
-            spans: vec![Span { column: 0, text: format!("PIPE {done}/{total}"), tone: Tone::Text }],
+            spans: vec![Span { column: 0, text: format!("READY {done}/{total}"), tone: Tone::Text }],
         },
         Row {
             band: Band::Plain,
