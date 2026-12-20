@@ -209,15 +209,10 @@ struct PipelineOverlayState {
     panel_at: Option<std::time::Instant>,
     started_at: Option<std::time::Instant>,
     started_done: u64,
+    last_made: u64,
     last_loaded: u64,
+    loading_phase: bool,
     idle_since: Option<std::time::Instant>,
-    initializing: bool,
-    initialization_done: bool,
-    loading_seen: bool,
-    initialization_progress: u8,
-    pipeline_progress: u8,
-    initialization_counts: Option<(u64, u64)>,
-    game_loading_at: Option<std::time::Instant>,
 }
 
 static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverlayState {
@@ -225,70 +220,27 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     panel_at: None,
     started_at: None,
     started_done: 0,
+    last_made: 0,
     last_loaded: 0,
+    loading_phase: false,
     idle_since: None,
-    initializing: false,
-    initialization_done: false,
-    loading_seen: false,
-    initialization_progress: 0,
-    pipeline_progress: 80,
-    initialization_counts: None,
-    game_loading_at: None,
 });
 
 /// Keep short gaps between preparation batches from removing the HUD.
 const PIPELINE_IDLE_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Called when the first startup pipeline is created.
-pub fn pipeline_initialization_started() {
+/// Called as the first startup pipeline is created.
+pub fn pipeline_started() {
     let now = std::time::Instant::now();
     let [made, loaded, _, _] = crate::pipeline::host_counts();
     let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
     *state = PipelineOverlayState {
         started_at: Some(now),
         started_done: made.saturating_add(loaded),
+        last_made: made,
         last_loaded: loaded,
-        initializing: true,
-        initialization_done: false,
-        initialization_progress: 0,
         ..PipelineOverlayState::default()
     };
-}
-
-/// Called when the title's render phases are built; the remaining 20% is
-/// weighted to the real host-pipeline queue and its completion counters.
-pub fn pipeline_initialization_completed() {
-    let now = std::time::Instant::now();
-    let [made, loaded, making, waiting] = crate::pipeline::host_counts();
-    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
-    let done = made.saturating_add(loaded).saturating_sub(state.started_done);
-    let pending = making.saturating_add(waiting);
-    state.initialization_counts = Some((done, done.saturating_add(pending)));
-    state.initialization_progress = 80;
-    state.pipeline_progress = 80;
-    state.initializing = false;
-    state.initialization_done = true;
-    state.started_at = Some(now);
-    state.started_done = made.saturating_add(loaded);
-    state.last_loaded = loaded;
-    state.idle_since = None;
-}
-
-/// Called after the title's render-phase barrier and all host pipelines are ready.
-pub fn pipeline_game_loading_started() {
-    let now = std::time::Instant::now();
-    let [made, loaded, _, _] = crate::pipeline::host_counts();
-    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
-    if state.started_at.is_none() {
-        state.started_at = Some(now);
-        state.started_done = made.saturating_add(loaded);
-        state.last_loaded = loaded;
-    }
-    state.initializing = false;
-    state.initialization_done = true;
-    state.pipeline_progress = 100;
-    state.game_loading_at = Some(now);
-    state.idle_since = None;
 }
 
 /// Called on the title's first real in-game simulation tick.
@@ -299,12 +251,13 @@ pub fn pipeline_game_started() {
     hide_top();
 }
 
-/// The sole owner of the compact top-right pipeline HUD. Cache reads take
-/// visual priority over fresh compilation when both happen in the same phase.
+/// Draws only live pipeline counters. The percentage is the actual share of
+/// completed host pipelines (newly made plus cache-loaded) against completed
+/// plus pending work; it is not staged, eased, or artificially weighted.
 fn update_pipeline_overlay() {
     let [made, loaded, making, waiting] = crate::pipeline::host_counts();
     let now = std::time::Instant::now();
-    let done = made.saturating_add(loaded);
+    let completed = made.saturating_add(loaded);
     let pending = making.saturating_add(waiting);
 
     let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
@@ -315,12 +268,12 @@ fn update_pipeline_overlay() {
             return;
         }
         state.started_at = Some(now);
-        state.started_done = done;
+        state.started_done = completed;
+        state.last_made = made;
         state.last_loaded = loaded;
     }
 
-    let game_loading_at = state.game_loading_at;
-    if pending == 0 && game_loading_at.is_none() && !state.initializing {
+    if pending == 0 {
         let idle_since = *state.idle_since.get_or_insert(now);
         if now.duration_since(idle_since) >= PIPELINE_IDLE_GRACE {
             *state = PipelineOverlayState::default();
@@ -332,41 +285,27 @@ fn update_pipeline_overlay() {
         state.idle_since = None;
     }
 
+    // Report the kind of work that most recently advanced. Cache reads and
+    // fresh driver compilation are tracked independently by the host.
     if loaded > state.last_loaded {
-        state.last_loaded = loaded;
-        state.loading_seen = true;
+        state.loading_phase = true;
+    } else if made > state.last_made {
+        state.loading_phase = false;
     }
+    state.last_made = made;
+    state.last_loaded = loaded;
 
-    let completed_since_start = done.saturating_sub(state.started_done);
-    let total = completed_since_start.saturating_add(pending);
-    let progress_total = total.max(1);
-    if state.initializing {
-        let stage_progress = (completed_since_start.saturating_mul(80) / progress_total).min(79) as u8;
-        state.initialization_progress = state.initialization_progress.max(stage_progress);
-    }
-    if state.initialization_done && game_loading_at.is_none() {
-        let candidate = (80 + (completed_since_start.saturating_mul(20) / progress_total).min(19)) as u8;
-        state.pipeline_progress = state.pipeline_progress.max(candidate.min(99));
-    }
-    let percent = if state.initializing {
-        u64::from(state.initialization_progress)
-    } else if game_loading_at.is_some() {
-        100
-    } else if state.initialization_done {
-        u64::from(state.pipeline_progress)
-    } else {
-        (completed_since_start.saturating_mul(100) / progress_total).min(99)
+    let done = completed.saturating_sub(state.started_done);
+    let total = done.saturating_add(pending);
+    let percent = if total == 0 { 100 } else {
+        (done.saturating_mul(100) / total).min(100)
     };
+
     let elapsed = now.duration_since(state.started_at.unwrap_or(now)).as_secs_f64();
-    let eta = if state.initializing {
-        "Estimating".to_owned()
-    } else if let Some(started) = game_loading_at {
-        let seconds = now.duration_since(started).as_secs();
-        format!("ELAPSED {:02}:{:02}", seconds / 60, seconds % 60)
-    } else if pending == 0 {
-        "READY".to_owned()
-    } else if elapsed >= 1.0 && completed_since_start > 0 {
-        let rate = completed_since_start as f64 / elapsed;
+    let eta = if pending == 0 {
+        "0s".to_owned()
+    } else if elapsed >= 1.0 && done > 0 {
+        let rate = done as f64 / elapsed;
         let seconds = (pending as f64 / rate).ceil().clamp(1.0, 86_400.0) as u64;
         if seconds >= 60 {
             format!("~{}m {}s", seconds / 60, seconds % 60)
@@ -377,41 +316,29 @@ fn update_pipeline_overlay() {
         "Estimating".to_owned()
     };
 
-    // Phase is monotonic for one startup session: once cache loading is
-    // observed, do not flip back to COMPILING between cache batches.
-    let phase = if state.initializing {
-        "INITIALIZING"
-    } else if game_loading_at.is_some() {
-        "GAME LOADING"
-    } else if pending == 0 {
-        "READY"
-    } else if state.loading_seen {
-        "LOADING"
-    } else {
-        "COMPILING"
-    };
-    let phase_tone = if state.initializing || (pending > 0 && !state.loading_seen) {
-        Tone::Rgb(OBSIDIAN_HIGHLIGHT)
-    } else {
-        Tone::Now
-    };
+    let phase = if state.loading_phase { "LOADING" } else { "COMPILING" };
+    let phase_tone = if state.loading_phase { Tone::Now } else { Tone::Rgb(OBSIDIAN_HIGHLIGHT) };
 
-    // Compact portrait card: progress is communicated by the percentage and
-    // matching real counters, not by the former horizontal meter strip.
-    let mut rows = vec![
-        Row { band: Band::Title, spans: vec![Span { column: 0, text: "OBSIDIAN".into(), tone: Tone::Value }] },
-        Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
-        Row { band: Band::Plain, spans: vec![Span { column: 0, text: phase.into(), tone: phase_tone }] },
-        Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("STAGE {percent}/100"), tone: Tone::Text }] },
-        Row { band: Band::Plain, spans: vec![Span { column: 0, text: {
-            let (init_done, init_total) = state.initialization_counts.unwrap_or((completed_since_start, total));
-            format!("INIT {init_done}/{init_total}")
-        }, tone: Tone::Text }] },
-        Row { band: Band::Plain, spans: vec![Span { column: 0, text: if state.initialization_done { format!("PIPE {completed_since_start}/{total}") } else { "PIPE --".into() }, tone: Tone::Text }] },
-        Row { band: Band::Plain, spans: vec![Span { column: 0, text: if game_loading_at.is_some() { eta.clone() } else { format!("ETA {eta}") }, tone: Tone::Dim }] },
-        Row { band: Band::Plain, spans: vec![Span { column: 0, text: "GAME 30-90s".into(), tone: Tone::Dim }] },
+    // Three compact horizontal rows: live percentage/status, completed count,
+    // and a measured ETA. Cache-loaded pipelines count as ready, not recompiled.
+    let rows = vec![
+        Row {
+            band: Band::Head,
+            spans: vec![
+                Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) },
+                Span { column: 19, text: phase.into(), tone: phase_tone },
+            ],
+        },
+        Row {
+            band: Band::Plain,
+            spans: vec![Span { column: 0, text: format!("PIPE {done}/{total}"), tone: Tone::Text }],
+        },
+        Row {
+            band: Band::Plain,
+            spans: vec![Span { column: 0, text: format!("ETA {eta}"), tone: Tone::Dim }],
+        },
     ];
-    let panel = Panel { columns: 20, rows };
+    let panel = Panel { columns: 30, rows };
 
     let changed = state.panel.as_ref() != Some(&panel);
     let redraw_due = state.panel_at.is_none_or(|at| now.duration_since(at).as_millis() >= 250);
@@ -1339,9 +1266,9 @@ mod copy {
                 // check used the smaller F9 rhythm, then enlarged every row
                 // afterwards, which could clip the panel on short outputs.
                 let (dpi, client_height) = crate::host::shown_dpi().unwrap_or((96, output.height));
-                let mut look = Look::corner(scale_for(dpi, client_height, output.height, 100));
-                look.margin = 36;
-                look.row = 48;
+                let mut look = Look::corner(scale_for(dpi, client_height, output.height, 100) * 0.5);
+                look.margin = 18;
+                look.row = 24;
                 let fits = |candidate: Look| {
                     let (w, h) = size(panel, &candidate);
                     candidate.px(w + 2 * CORNER_INSET) <= output.width
