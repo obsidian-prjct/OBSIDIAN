@@ -323,13 +323,14 @@ fn update_pipeline_overlay() {
     }
 
     let completed_since_start = done.saturating_sub(state.started_done);
-    let total = completed_since_start.saturating_add(pending).max(1);
+    let total = completed_since_start.saturating_add(pending);
+    let progress_total = total.max(1);
     let percent = if state.initializing {
         0
     } else if pending == 0 || game_loading_at.is_some() {
         100
     } else {
-        80 + (completed_since_start.saturating_mul(20) / total).min(19)
+        80 + (completed_since_start.saturating_mul(20) / progress_total).min(19)
     };
     let elapsed = now.duration_since(state.started_at.unwrap_or(now)).as_secs_f64();
     let eta = if state.initializing {
@@ -367,10 +368,10 @@ fn update_pipeline_overlay() {
     } else {
         "COMPILING"
     };
-    let phase_tone = if pending == 0 || game_loading_at.is_some() {
-        Tone::Now
-    } else if state.initializing {
+    let phase_tone = if state.initializing {
         Tone::Rgb(OBSIDIAN_HIGHLIGHT)
+    } else if pending == 0 || game_loading_at.is_some() {
+        Tone::Now
     } else if loading_active {
         Tone::Now
     } else {
@@ -383,6 +384,7 @@ fn update_pipeline_overlay() {
         Row { band: Band::Title, spans: vec![Span { column: 0, text: "OBSIDIAN".into(), tone: Tone::Value }] },
         Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: phase.into(), tone: phase_tone }] },
+        Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY {percent}/100"), tone: Tone::Text }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: if state.initializing { "INIT 0/1".into() } else { format!("PIPE {}/{}", completed_since_start, total) }, tone: Tone::Text }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: if game_loading_at.is_some() { eta.clone() } else { format!("ETA {eta}") }, tone: Tone::Dim }] },
     ];
