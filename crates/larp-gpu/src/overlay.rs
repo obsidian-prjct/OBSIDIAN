@@ -209,6 +209,8 @@ struct PipelineOverlayState {
     panel_at: Option<std::time::Instant>,
     started_at: Option<std::time::Instant>,
     started_done: u64,
+    last_loaded: u64,
+    last_loaded_at: Option<std::time::Instant>,
 }
 
 static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverlayState {
@@ -216,29 +218,38 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     panel_at: None,
     started_at: None,
     started_done: 0,
+    last_loaded: 0,
+    last_loaded_at: None,
 });
 
-/// A compact, fixed-layout pipeline HUD. ETA is based on observed completions;
-/// it stays in an estimating state until a meaningful rate is available.
+/// The sole owner of the compact top-right pipeline HUD. Cache reads take
+/// visual priority over fresh compilation when both happen in the same phase.
 fn update_pipeline_overlay() {
     let [made, loaded, making, waiting] = crate::pipeline::host_counts();
     let now = std::time::Instant::now();
     let done = made.saturating_add(loaded);
     let pending = making.saturating_add(waiting);
+
+    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
     if pending == 0 {
-        *PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner()) = PipelineOverlayState::default();
+        *state = PipelineOverlayState::default();
+        drop(state);
         hide_top();
         return;
     }
 
-    let total = done.saturating_add(pending).max(1);
-    let percent = (done as f64 * 100.0 / total as f64).round().clamp(0.0, 100.0) as u64;
-
-    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
     if state.started_at.is_none() {
         state.started_at = Some(now);
         state.started_done = done;
+        state.last_loaded = loaded;
     }
+    if loaded > state.last_loaded {
+        state.last_loaded = loaded;
+        state.last_loaded_at = Some(now);
+    }
+
+    let total = done.saturating_add(pending).max(1);
+    let percent = (done.saturating_mul(100) / total).min(99);
     let elapsed = now.duration_since(state.started_at.unwrap_or(now)).as_secs_f64();
     let completed_since_start = done.saturating_sub(state.started_done);
     let eta = if elapsed >= 1.0 && completed_since_start > 0 {
@@ -250,16 +261,24 @@ fn update_pipeline_overlay() {
             format!("~{seconds}s")
         }
     } else {
-        "Estimating…".to_owned()
+        "Estimating".to_owned()
     };
+    let loading_active = state.last_loaded_at.is_some_and(|at| now.duration_since(at).as_secs_f32() <= 1.5);
+    let phase = if loading_active { "LOADING" } else { "COMPILING" };
+    let phase_tone = if loading_active { Tone::Now } else { Tone::Rgb(OBSIDIAN_HIGHLIGHT) };
+    let count = format!("{done}/{total}");
 
+    // 16 columns with a taller row rhythm produce a portrait card close to
+    // 3:4. The Top place uses its own Look; F9's two presentations are untouched.
     let panel = Panel {
-        columns: 18,
+        columns: 16,
         rows: vec![
-            Row { band: Band::Title, spans: vec![Span { column: 0, text: "PIPELINES".into(), tone: Tone::Value }] },
+            Row { band: Band::Title, spans: vec![Span { column: 0, text: "OBSIDIAN".into(), tone: Tone::Value }] },
             Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY  {done} / {total}"), tone: Tone::Text }] },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("ETA  {eta}"), tone: Tone::Dim }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: phase.into(), tone: phase_tone }] },
+            Row { band: Band::Meter { parts: vec![((percent * u64::from(u16::MAX) / 100) as u16, OBSIDIAN_ACCENT)], mark: None, thick: 7 }, spans: Vec::new() },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY {count}"), tone: Tone::Text }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("ETA {eta}"), tone: Tone::Dim }] },
         ],
     };
 
