@@ -1183,9 +1183,7 @@ extern "system" fn phases_created() -> u64 {
     // SAFETY: the function as it was; it takes no argument.
     let original: extern "system" fn() -> u64 = unsafe { std::mem::transmute(PHASES_CREATE.load(Ordering::Acquire)) };
     let result = original();
-    larp_gpu::overlay::pipeline_initialization_completed();
     larp_hle::modules::d3d12x::wait_until_all_made();
-    larp_gpu::overlay::pipeline_game_loading_started();
     result
 }
 
