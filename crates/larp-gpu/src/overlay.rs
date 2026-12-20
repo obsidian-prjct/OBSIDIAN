@@ -1202,7 +1202,13 @@ mod copy {
                 let s = scale(panel, width, height);
                 (s > 0).then(|| Look::menu(s))
             }
-            Place::Corner | Place::Top => corner_look(panel, output),
+            Place::Corner => corner_look(panel, output),
+            Place::Top => {
+                let mut look = corner_look(panel, output)?;
+                look.margin = 36;
+                look.row = 48;
+                Some(look)
+            },
         };
         if let Some((number, panel)) = changed_panel(place, d.number) {
             // An unrenderable replacement must not freeze the old panel.
