@@ -38,17 +38,30 @@ jobs:
           $legacyPattern = 'vod' + 'ka'
           $legacyHits = @(git grep -ni -I -F $legacyPattern -- '*.rs' '*.ts' '*.tsx' '*.js' '*.json' '*.toml' '*.ps1' '*.yml' '*.yaml' '*.nsi' '*.sh' '*.css' '*.html' 2>&1)
           $grepExitCode = $LASTEXITCODE
-          if ($grepExitCode -eq 0) {
-            Write-Host 'Legacy branding matches found:'
-            $legacyHits | ForEach-Object { Write-Host $_ }
-            throw 'Legacy branding remains in source files.'
-          }
-          if ($grepExitCode -ne 1) {
+          if ($grepExitCode -gt 1) {
             Write-Host 'git grep output:'
             $legacyHits | ForEach-Object { Write-Host $_ }
             throw "Source branding scan failed with git grep exit code $grepExitCode."
           }
-          Write-Host 'Source branding scan passed: no legacy branding matches.'
+
+          # VODKA is permitted only in the explicit, read-only migration flow.
+          # All other legacy branding references remain prohibited.
+          $migrationPaths = @(
+            'launcher/src-tauri/src/main.rs',
+            'launcher/src-tauri/src/save_import.rs',
+            'launcher/src-tauri/src/settings.rs',
+            'launcher/src/main.ts'
+          )
+          $unexpectedHits = @($legacyHits | Where-Object {
+            $path = ($_ -split ':', 2)[0]
+            $migrationPaths -notcontains $path
+          })
+          if ($unexpectedHits.Count -gt 0) {
+            Write-Host 'Unexpected legacy branding matches found:'
+            $unexpectedHits | ForEach-Object { Write-Host $_ }
+            throw 'Legacy branding remains outside the approved read-only migration flow.'
+          }
+          Write-Host 'Source branding scan passed: legacy references are limited to the approved migration flow.'
           $global:LASTEXITCODE = 0
 
       - name: Install Rust toolchain
