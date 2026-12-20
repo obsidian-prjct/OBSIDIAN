@@ -215,6 +215,7 @@ struct PipelineOverlayState {
     initialization_done: bool,
     loading_seen: bool,
     initialization_progress: u8,
+    pipeline_progress: u8,
     initialization_counts: Option<(u64, u64)>,
     game_loading_at: Option<std::time::Instant>,
 }
@@ -230,6 +231,7 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     initialization_done: false,
     loading_seen: false,
     initialization_progress: 0,
+    pipeline_progress: 80,
     initialization_counts: None,
     game_loading_at: None,
 });
@@ -263,6 +265,7 @@ pub fn pipeline_initialization_completed() {
     let pending = making.saturating_add(waiting);
     state.initialization_counts = Some((done, done.saturating_add(pending)));
     state.initialization_progress = 80;
+    state.pipeline_progress = 80;
     state.initializing = false;
     state.initialization_done = true;
     state.started_at = Some(now);
@@ -283,6 +286,7 @@ pub fn pipeline_game_loading_started() {
     }
     state.initializing = false;
     state.initialization_done = true;
+    state.pipeline_progress = 100;
     state.game_loading_at = Some(now);
     state.idle_since = None;
 }
@@ -340,12 +344,16 @@ fn update_pipeline_overlay() {
         let stage_progress = (completed_since_start.saturating_mul(80) / progress_total).min(79) as u8;
         state.initialization_progress = state.initialization_progress.max(stage_progress);
     }
+    if state.initialization_done && game_loading_at.is_none() {
+        let candidate = (80 + (completed_since_start.saturating_mul(20) / progress_total).min(19)) as u8;
+        state.pipeline_progress = state.pipeline_progress.max(candidate.min(99));
+    }
     let percent = if state.initializing {
         u64::from(state.initialization_progress)
-    } else if pending == 0 || game_loading_at.is_some() {
+    } else if game_loading_at.is_some() {
         100
     } else if state.initialization_done {
-        80 + (completed_since_start.saturating_mul(20) / progress_total).min(19)
+        u64::from(state.pipeline_progress)
     } else {
         (completed_since_start.saturating_mul(100) / progress_total).min(99)
     };
