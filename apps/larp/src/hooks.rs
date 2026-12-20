@@ -1184,6 +1184,9 @@ extern "system" fn phases_created() -> u64 {
     let original: extern "system" fn() -> u64 = unsafe { std::mem::transmute(PHASES_CREATE.load(Ordering::Acquire)) };
     let result = original();
     larp_hle::modules::d3d12x::wait_until_all_made();
+    if INGAME_TICK_HOOKED.load(Ordering::Acquire) {
+        larp_gpu::overlay::pipeline_game_loading_started();
+    }
     result
 }
 
@@ -1211,6 +1214,8 @@ pub fn render_phases_create(blake3_hex: &str, base: usize) {
 
 /// `frame_game_state_ingame_tick_q` as it was.
 static INGAME_TICK: AtomicUsize = AtomicUsize::new(0);
+static INGAME_TICK_HOOKED: AtomicBool = AtomicBool::new(false);
+static INGAME_STARTED_NOTIFIED: AtomicBool = AtomicBool::new(false);
 
 /// In place of `frame_game_state_ingame_tick_q(state)`: the function,
 /// between the driver's sleep with the start of a frame's simulation and
@@ -1220,6 +1225,9 @@ extern "system" fn ingame_ticking(state: usize) -> usize {
     let original: extern "system" fn(usize) -> usize = unsafe { std::mem::transmute(INGAME_TICK.load(Ordering::Acquire)) };
     larp_hle::reflex::tick_begin();
     let result = original(state);
+    if !INGAME_STARTED_NOTIFIED.swap(true, Ordering::AcqRel) {
+        larp_gpu::overlay::pipeline_game_started();
+    }
     larp_hle::reflex::tick_end();
     result
 }
@@ -1265,7 +1273,9 @@ pub fn reflex(blake3_hex: &str, base: usize) {
         match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, replacement, original) } {
             Ok(()) => {
                 tracing::debug!("hook: {name} at title+{:#x} (Reflex)", f.rva);
-                if std::ptr::eq(original, &POST_FRAME_TOKEN) {
+                if std::ptr::eq(original, &INGAME_TICK) {
+                    INGAME_TICK_HOOKED.store(true, Ordering::Release);
+                } else if std::ptr::eq(original, &POST_FRAME_TOKEN) {
                     larp_hle::dlss::render_thread_hooked();
                 }
             }
