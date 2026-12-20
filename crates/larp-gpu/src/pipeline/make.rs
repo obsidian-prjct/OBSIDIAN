@@ -1385,7 +1385,7 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
     START.call_once(|| {
         // Start the HUD with the first real pipeline creation, not later when
         // the title enters render-phase construction.
-        crate::overlay::pipeline_initialization_started();
+        crate::overlay::pipeline_started();
         if lazy {
             set_worker_phase(&HOLD, true);
             LISTED_QUEUED.store(true, Ordering::Relaxed);
