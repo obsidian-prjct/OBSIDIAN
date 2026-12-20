@@ -399,9 +399,9 @@ fn update_pipeline_overlay() {
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("STAGE {percent}/100"), tone: Tone::Text }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: {
             let (init_done, init_total) = state.initialization_counts.unwrap_or((completed_since_start, total));
-            format!("INIT {init_done}/{init_total}")
+            format!("I {init_done}/{init_total}")
         }, tone: Tone::Text }] },
-        Row { band: Band::Plain, spans: vec![Span { column: 0, text: if state.initialization_done { format!("PIPE {completed_since_start}/{total}") } else { "PIPE --".into() }, tone: Tone::Text }] },
+        Row { band: Band::Plain, spans: vec![Span { column: 0, text: if state.initialization_done { format!("P {completed_since_start}/{total}") } else { "PIPE --".into() }, tone: Tone::Text }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: if game_loading_at.is_some() { eta.clone() } else { format!("ETA {eta}") }, tone: Tone::Dim }] },
     ];
     if game_loading_at.is_some() {
@@ -1331,10 +1331,29 @@ mod copy {
             }
             Place::Corner => corner_look(panel, output),
             Place::Top => {
-                let mut look = corner_look(panel, output)?;
+                // Fit using the actual top-HUD rhythm. Previously the fit
+                // check used the smaller F9 rhythm, then enlarged every row
+                // afterwards, which could clip the panel on short outputs.
+                let (dpi, client_height) = crate::host::shown_dpi().unwrap_or((96, output.height));
+                let mut look = Look::corner(scale_for(dpi, client_height, output.height, 100));
                 look.margin = 36;
                 look.row = 48;
-                Some(look)
+                let fits = |candidate: Look| {
+                    let (w, h) = size(panel, &candidate);
+                    candidate.px(w + 2 * CORNER_INSET) <= output.width
+                        && candidate.px(h + 2 * CORNER_INSET) <= output.height
+                };
+                if fits(look) {
+                    Some(look)
+                } else {
+                    while look.scale > 0.5 {
+                        look.scale -= 1.0 / 16.0;
+                        if fits(look) {
+                            return Some(look);
+                        }
+                    }
+                    None
+                }
             },
         };
         if let Some((number, panel)) = changed_panel(place, d.number) {
