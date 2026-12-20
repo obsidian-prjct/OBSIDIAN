@@ -1,5 +1,5 @@
 name: OBSIDIAN performance test build
-run-name: OBSIDIAN 0.0.0.32 | ${{ github.sha }}
+run-name: OBSIDIAN 0.0.0.33 | ${{ github.sha }}
 
 on:
   push:
@@ -105,7 +105,7 @@ jobs:
       - name: Build OBSIDIAN runtime
         run: |
           $ErrorActionPreference = 'Continue'
-          $env:OBSIDIAN_BUILD_ID = '0.0.0.32-' + "${{ github.sha }}".Substring(0, 12) + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
+          $env:OBSIDIAN_BUILD_ID = '0.0.0.33-' + "${{ github.sha }}".Substring(0, 12) + '-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
           $env:RUSTFLAGS = '-C target-cpu=x86-64-v3'
           Remove-Item Env:CARGO_ENCODED_RUSTFLAGS -ErrorAction SilentlyContinue
           cargo build --release --locked -p larp --target x86_64-pc-windows-msvc
@@ -127,7 +127,7 @@ jobs:
       - name: Package portable test build
         run: |
           $ErrorActionPreference = 'Stop'
-          $root = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-0.0.0.32'
+          $root = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-0.0.0.33'
           if (Test-Path $root) { Remove-Item $root -Recurse -Force }
           New-Item -ItemType Directory -Path $root | Out-Null
 
@@ -144,18 +144,18 @@ jobs:
 
           Copy-Item 'scripts/get-runtimes.ps1' $root
           @(
-            'OBSIDIAN 0.0.0.32',
+            'OBSIDIAN 0.0.0.33',
             "Commit: ${{ github.sha }}",
-            'Experiment: conservative memory-aware pipeline worker throttling to reduce preload memory pressure and runtime paging.',
-            'Purpose: validate memory headroom, pipeline stalls, frame pacing, and FPS against the previous ODS telemetry session.'
+            'Experiment: lower the unseen graphics_no_depth preload floor from 4 GiB to 3 GiB while retaining synchronous shadow correctness.',
+            'Purpose: compare shadow/no-depth first-use stalls, preload skips, memory headroom, frame pacing, and FPS against build 0.0.0.32.'
           ) | Set-Content (Join-Path $root 'TEST-BUILD.txt') -Encoding utf8
 
-          $zip = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-0.0.0.32-win64.zip'
+          $zip = Join-Path $env:RUNNER_TEMP 'OBSIDIAN-0.0.0.33-win64.zip'
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Compress-Archive -Path (Join-Path $root '*') -DestinationPath $zip -CompressionLevel Optimal
 
           $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
-          "$hash  OBSIDIAN-0.0.0.32-win64.zip" | Set-Content (Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt') -Encoding ascii
+          "$hash  OBSIDIAN-0.0.0.33-win64.zip" | Set-Content (Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt') -Encoding ascii
 
           "BUILD_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "BUILD_SUMS=$(Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
@@ -213,11 +213,11 @@ jobs:
             ${{ env.BUILD_SUMS }}
           if-no-files-found: error
           retention-days: 30
-      - name: Upload pipeline memory-throttle test artifact
+      - name: Upload pipeline preload-headroom test artifact
         if: github.ref == 'refs/heads/feat/perf-pipeline-stall-reduction'
         uses: actions/upload-artifact@v4
         with:
-          name: OBSIDIAN-perf-pipeline-stall-reduction-win64
+          name: OBSIDIAN-pipeline-preload-headroom-win64
           path: |
             ${{ env.BUILD_ZIP }}
             ${{ env.BUILD_SUMS }}
