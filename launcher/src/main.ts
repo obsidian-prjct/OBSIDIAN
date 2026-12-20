@@ -2897,6 +2897,7 @@ function renderConsole(): string {
           <button type="button" class="btn sm" id="copy-logs-btn" data-action="copy-logs">${icons.copy}<span>${tx('Copy')}</span></button>
           <button type="button" class="btn sm" data-action="clear-logs">${tx('Clear')}</button>
           <button type="button" class="btn sm" data-action="open-logs">${icons.folder}<span>${tx('Open Logs Folder')}</span></button>
+          <button type="button" class="btn sm" data-action="open-diagnostics">${icons.folder}<span>${tx('Open ODS Folder')}</span></button>
         </div>
       </div>
       <div class="console-surface">
@@ -4388,6 +4389,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     }
     case 'open-logs':
       await invoke<void>('open_logs')
+      break
+    case 'open-diagnostics':
+      await invoke<void>('open_diagnostics', { dataDir: config.paths.dataDir })
       break
     case 'open-link':
       await invoke<void>('open_link', { name: triggerBtn?.dataset.link ?? '' })
