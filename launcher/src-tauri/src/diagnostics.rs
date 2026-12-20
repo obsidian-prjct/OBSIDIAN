@@ -279,8 +279,12 @@ fn pipeline_csv_row(elapsed_ms: u128, source: &str, event: &str, text: &str) -> 
         Some(source.to_owned()),
         Some(event.to_owned()),
         field(text, "frame").map(str::to_owned).or_else(|| field(text, "first_frame").map(str::to_owned)),
-        field(text, "ms").map(str::to_owned),
-        field(text, "s").map(str::to_owned),
+        if event == "pipeline_stall" { field(text, "ms").map(str::to_owned) } else { None },
+        if event == "pipeline_long_wait" || event == "pipeline_wait_episode_end" {
+            field(text, "s").map(str::to_owned)
+        } else {
+            None
+        },
         field(text, "kind").map(str::to_owned),
         field(text, "rts").map(str::to_owned),
         field(text, "made_here").map(str::to_owned),
