@@ -2232,10 +2232,24 @@ pub(super) fn bulk_building() -> bool {
     HOLD.load(Ordering::Relaxed) || AT_PHASES.load(Ordering::Relaxed)
 }
 
-/// Keeps a pipeline worker (or a blob writer, `super::blobs`) at
-/// `THREAD_PRIORITY_NORMAL` during bulk startup /
-/// loading builds (`bulk == true`) and `THREAD_PRIORITY_BELOW_NORMAL` during
-/// gameplay (`bulk == false`), avoiding redundant syscalls in steady state.
+/// Keeps pipeline workers at normal priority during bulk startup. When
+/// `LARP_BG_ECORES=1` pins gameplay workers to E-cores, they also stay at
+/// normal priority: they cannot preempt frame threads pinned to P-cores, and
+/// avoiding below-normal priority inversion shortens title-thread waits.
+/// Without E-core pinning, gameplay workers remain below normal priority.
+fn in_world_ecores_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        std::env::var("LARP_BG_ECORES").is_ok_and(|value| {
+            matches!(value.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes")
+        })
+    })
+}
+
+fn worker_priority_is_normal(bulk: bool, ecores_only: bool) -> bool {
+    bulk || ecores_only
+}
+
 pub(super) fn sync_worker_priority(bulk: bool, current_bulk: &mut Option<bool>) {
     if *current_bulk == Some(bulk) {
         return;
@@ -2247,7 +2261,11 @@ pub(super) fn sync_worker_priority(bulk: bool, current_bulk: &mut Option<bool>) 
             GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
             THREAD_PRIORITY_NORMAL,
         };
-        let prio = if bulk { THREAD_PRIORITY_NORMAL } else { THREAD_PRIORITY_BELOW_NORMAL };
+        let prio = if worker_priority_is_normal(bulk, in_world_ecores_enabled()) {
+            THREAD_PRIORITY_NORMAL
+        } else {
+            THREAD_PRIORITY_BELOW_NORMAL
+        };
         let _ = SetThreadPriority(GetCurrentThread(), prio);
     }
     crate::host::background_thread(!bulk);
@@ -2582,6 +2600,14 @@ fn say_drained() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn in_world_workers_keep_normal_priority_only_when_pinned_to_ecores() {
+        assert!(worker_priority_is_normal(true, false));
+        assert!(worker_priority_is_normal(true, true));
+        assert!(!worker_priority_is_normal(false, false));
+        assert!(worker_priority_is_normal(false, true));
+    }
 
     #[test]
     fn amd_pipeline_exceptions_are_narrow_and_overridable() {
