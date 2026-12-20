@@ -248,10 +248,10 @@ fn update_pipeline_overlay() {
         state.last_loaded_at = Some(now);
     }
 
-    let total = done.saturating_add(pending).max(1);
-    let percent = (done.saturating_mul(100) / total).min(99);
-    let elapsed = now.duration_since(state.started_at.unwrap_or(now)).as_secs_f64();
     let completed_since_start = done.saturating_sub(state.started_done);
+    let total = completed_since_start.saturating_add(pending).max(1);
+    let percent = (completed_since_start.saturating_mul(100) / total).min(99);
+    let elapsed = now.duration_since(state.started_at.unwrap_or(now)).as_secs_f64();
     let eta = if elapsed >= 1.0 && completed_since_start > 0 {
         let rate = completed_since_start as f64 / elapsed;
         let seconds = (pending as f64 / rate).ceil().clamp(1.0, 86_400.0) as u64;
@@ -266,7 +266,6 @@ fn update_pipeline_overlay() {
     let loading_active = state.last_loaded_at.is_some_and(|at| now.duration_since(at).as_secs_f32() <= 1.5);
     let phase = if loading_active { "LOADING" } else { "COMPILING" };
     let phase_tone = if loading_active { Tone::Now } else { Tone::Rgb(OBSIDIAN_HIGHLIGHT) };
-    let count = format!("{done}/{total}");
 
     // 16 columns with a taller row rhythm produce a portrait card close to
     // 3:4. The Top place uses its own Look; F9's two presentations are untouched.
@@ -277,7 +276,7 @@ fn update_pipeline_overlay() {
             Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
             Row { band: Band::Plain, spans: vec![Span { column: 0, text: phase.into(), tone: phase_tone }] },
             Row { band: Band::Meter { parts: vec![((percent * u64::from(u16::MAX) / 100) as u16, OBSIDIAN_ACCENT)], mark: None, thick: 7 }, spans: Vec::new() },
-            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY {count}"), tone: Tone::Text }] },
+            Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY {}/{}", completed_since_start, total), tone: Tone::Text }] },
             Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("ETA {eta}"), tone: Tone::Dim }] },
         ],
     };
