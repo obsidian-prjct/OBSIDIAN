@@ -280,6 +280,38 @@ pub(crate) fn import_saves(source: &Path, data_dir: &Path) -> Result<String> {
     Ok(format!("Imported {copied} save files.{note}"))
 }
 
+/// Import VODKA data from either its installation folder or its data folder.
+/// Every operation against the source is read-only; save files are copied and
+/// settings are parsed before OBSIDIAN writes its own independent destination.
+pub(crate) fn import_vodka(source: &Path, data_dir: &Path) -> Result<String> {
+    let source_data = [source.to_owned(), source.join("data")]
+        .into_iter()
+        .find(|candidate| {
+            story_slots(&candidate.join(TITLE).join("saves")).0 > 0
+                || crate::settings::has_importable_settings(candidate)
+        })
+        .context("No VODKA saves or settings were found. Choose the VODKA installation folder or its data folder.")?;
+
+    let has_saves = story_slots(&source_data.join(TITLE).join("saves")).0 > 0;
+    let has_settings = crate::settings::has_importable_settings(&source_data);
+    ensure!(has_saves || has_settings, "No transferable VODKA data was found");
+
+    let mut notes = Vec::new();
+    if has_saves {
+        notes.push(import_saves(&source_data, data_dir)?);
+    }
+    if has_settings {
+        match crate::settings::import_from(&source_data, data_dir) {
+            Ok(count) => notes.push(format!("Imported {count} compatible settings.")),
+            Err(error) if has_saves => {
+                bail!("Save data was imported, but settings migration failed: {error:#}");
+            }
+            Err(error) => return Err(error).context("Importing VODKA settings"),
+        }
+    }
+    Ok(format!("VODKA migration completed. {}", notes.join(" ")))
+}
+
 fn install_staged_saves(staged: &Path, title: &Path) -> Result<Option<PathBuf>> {
     let to = title.join("saves");
     let backup = match fs::symlink_metadata(&to) {
