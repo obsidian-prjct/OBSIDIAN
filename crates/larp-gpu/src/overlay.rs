@@ -234,9 +234,7 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     game_loading_at: None,
 });
 
-/// Keep phase changes and short gaps between preparation batches from
-/// repeatedly replacing or removing the HUD.
-const PIPELINE_PHASE_HOLD: std::time::Duration = std::time::Duration::from_secs(8);
+/// Keep short gaps between preparation batches from removing the HUD.
 const PIPELINE_IDLE_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Called immediately before the title builds its render phases.
@@ -259,10 +257,10 @@ pub fn pipeline_initialization_started() {
 /// weighted to the real host-pipeline queue and its completion counters.
 pub fn pipeline_initialization_completed() {
     let now = std::time::Instant::now();
-    let [made, loaded, _, _] = crate::pipeline::host_counts();
+    let [made, loaded, making, waiting] = crate::pipeline::host_counts();
     let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
     let done = made.saturating_add(loaded).saturating_sub(state.started_done);
-    let pending = crate::pipeline::host_counts()[2..].iter().copied().sum::<u64>();
+    let pending = making.saturating_add(waiting);
     state.initialization_counts = Some((done, done.saturating_add(pending)));
     state.initialization_progress = 80;
     state.initializing = false;
@@ -356,7 +354,7 @@ fn update_pipeline_overlay() {
         "Estimating".to_owned()
     } else if let Some(started) = game_loading_at {
         let seconds = now.duration_since(started).as_secs();
-        format!("LOAD {:02}:{:02}", seconds / 60, seconds % 60)
+        format!("ELAPSED {:02}:{:02}", seconds / 60, seconds % 60)
     } else if pending == 0 {
         "READY".to_owned()
     } else if elapsed >= 1.0 && completed_since_start > 0 {
@@ -1346,13 +1344,15 @@ mod copy {
                 if fits(look) {
                     Some(look)
                 } else {
+                    let mut fitted = None;
                     while look.scale > 0.5 {
                         look.scale -= 1.0 / 16.0;
                         if fits(look) {
-                            return Some(look);
+                            fitted = Some(look);
+                            break;
                         }
                     }
-                    None
+                    fitted
                 }
             },
         };
