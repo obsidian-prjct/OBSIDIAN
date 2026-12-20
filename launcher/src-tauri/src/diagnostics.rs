@@ -70,7 +70,7 @@ impl Session {
         let mut performance = BufWriter::new(OpenOptions::new().create_new(true).write(true).open(performance_path)?);
         let pipeline_path = folder.join("pipeline.csv");
         let mut pipeline = BufWriter::new(OpenOptions::new().create_new(true).write(true).open(pipeline_path)?);
-        const PIPELINE_HEADER: &[u8] = b"elapsed_ms,source,event,frame,wait_ms,kind,render_targets,made_here,queue_depth,queued,draws,making,dt_ms,present_ms,prep_ms,pre_prep_ms,gpu_wait_ms,thin_wait_ms,pso_wait_ms,heapfeed_ms,workers,workers_held,logical_cores,ram_gib,avail_phys_mb,workers_making,workers_idle,title_threads_waiting,title_threads_making,pipelines_made,waits,listed,drawn_preloads,quad_mask_variants,without_stored_shader,target_sets,event_ms,details\n";
+        const PIPELINE_HEADER: &[u8] = b"elapsed_ms,source,event,frame,wait_ms,wait_s,kind,render_targets,made_here,queue_depth,queued,draws,making,dt_ms,present_ms,prep_ms,pre_prep_ms,gpu_wait_ms,thin_wait_ms,pso_wait_ms,heapfeed_ms,workers,workers_held,logical_cores,ram_gib,avail_phys_mb,workers_making,workers_idle,title_threads_waiting,title_threads_making,pipelines_made,waits,listed,drawn_preloads,quad_mask_variants,without_stored_shader,target_sets,event_ms,details\n";
         events.write_all(b"{\"type\":\"session_started\",\"schemaVersion\":1}\n")?;
         performance.write_all(b"elapsed_ms,source,fps,frametime_ms\n")?;
         pipeline.write_all(PIPELINE_HEADER)?;
@@ -280,6 +280,7 @@ fn pipeline_csv_row(elapsed_ms: u128, source: &str, event: &str, text: &str) -> 
         Some(event.to_owned()),
         field(text, "frame").map(str::to_owned).or_else(|| field(text, "first_frame").map(str::to_owned)),
         field(text, "ms").map(str::to_owned),
+        field(text, "s").map(str::to_owned),
         field(text, "kind").map(str::to_owned),
         field(text, "rts").map(str::to_owned),
         field(text, "made_here").map(str::to_owned),
