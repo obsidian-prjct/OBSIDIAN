@@ -10,6 +10,7 @@ on:
       - perf/test-0.0.0.1-baseline-allocator
       - perf/test-0.0.0.2-floating-overlay
       - feat/native-obsidian-identity-dynamic-island
+      - feat/ods-pipeline-telemetry
   workflow_dispatch:
 
 permissions:
@@ -196,6 +197,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: OBSIDIAN-DYNAMIC-ISLAND-win64
+          path: |
+            ${{ env.BUILD_ZIP }}
+            ${{ env.BUILD_SUMS }}
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload ODS pipeline telemetry build artifact
+        if: github.ref == 'refs/heads/feat/ods-pipeline-telemetry'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OBSIDIAN-ODS-pipeline-telemetry-win64
           path: |
             ${{ env.BUILD_ZIP }}
             ${{ env.BUILD_SUMS }}
