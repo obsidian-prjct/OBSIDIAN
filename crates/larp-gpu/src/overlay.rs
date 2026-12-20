@@ -1357,14 +1357,15 @@ mod copy {
             },
         };
         if let Some((number, panel)) = changed_panel(place, d.number) {
-            // An unrenderable replacement must not freeze the old panel.
-            // Keep retrying transient upload failures on the next present.
-            d.panel = None;
+            // Prepare the replacement before swapping it in. If allocation or
+            // upload preparation fails, keep drawing the last valid panel
+            // instead of blanking the HUD for a frame (or longer).
             let look = look_of(&panel)?;
             let picture = raster(&panel, look);
             let inset = if place == Place::Middle { 0 } else { look.px(CORNER_INSET) };
             let radius = if matches!(place, Place::Corner | Place::Top) { look.px(18) } else { 0 };
-            d.panel = Some(prepare(host, &picture, format, texel, inset, radius)?);
+            let prepared = prepare(host, &picture, format, texel, inset, radius)?;
+            d.panel = Some(prepared);
             d.number = number;
         }
         record_prepared(list, back, width, height, place, d.panel.as_ref()?)
