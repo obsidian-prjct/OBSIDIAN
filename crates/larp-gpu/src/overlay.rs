@@ -212,6 +212,7 @@ struct PipelineOverlayState {
     last_loaded: u64,
     last_loaded_at: Option<std::time::Instant>,
     idle_since: Option<std::time::Instant>,
+    initializing: bool,
     game_loading_at: Option<std::time::Instant>,
 }
 
@@ -223,6 +224,7 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     last_loaded: 0,
     last_loaded_at: None,
     idle_since: None,
+    initializing: false,
     game_loading_at: None,
 });
 
@@ -230,6 +232,34 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
 /// repeatedly replacing or removing the HUD.
 const PIPELINE_PHASE_HOLD: std::time::Duration = std::time::Duration::from_secs(4);
 const PIPELINE_IDLE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Called immediately before the title builds its render phases.
+pub fn pipeline_initialization_started() {
+    let now = std::time::Instant::now();
+    let [made, loaded, _, _] = crate::pipeline::host_counts();
+    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
+    *state = PipelineOverlayState {
+        started_at: Some(now),
+        started_done: made.saturating_add(loaded),
+        last_loaded: loaded,
+        initializing: true,
+        ..PipelineOverlayState::default()
+    };
+}
+
+/// Called when the title's render phases are built; the remaining 20% is
+/// weighted to the real host-pipeline queue and its completion counters.
+pub fn pipeline_initialization_completed() {
+    let now = std::time::Instant::now();
+    let [made, loaded, _, _] = crate::pipeline::host_counts();
+    let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
+    state.initializing = false;
+    state.started_at = Some(now);
+    state.started_done = made.saturating_add(loaded);
+    state.last_loaded = loaded;
+    state.last_loaded_at = None;
+    state.idle_since = None;
+}
 
 /// Called after the title's render-phase barrier and all host pipelines are ready.
 pub fn pipeline_game_loading_started() {
@@ -241,6 +271,7 @@ pub fn pipeline_game_loading_started() {
         state.started_done = made.saturating_add(loaded);
         state.last_loaded = loaded;
     }
+    state.initializing = false;
     state.game_loading_at = Some(now);
     state.idle_since = None;
 }
@@ -274,7 +305,7 @@ fn update_pipeline_overlay() {
     }
 
     let game_loading_at = state.game_loading_at;
-    if pending == 0 && game_loading_at.is_none() {
+    if pending == 0 && game_loading_at.is_none() && !state.initializing {
         let idle_since = *state.idle_since.get_or_insert(now);
         if now.duration_since(idle_since) >= PIPELINE_IDLE_GRACE {
             *state = PipelineOverlayState::default();
@@ -293,13 +324,17 @@ fn update_pipeline_overlay() {
 
     let completed_since_start = done.saturating_sub(state.started_done);
     let total = completed_since_start.saturating_add(pending).max(1);
-    let percent = if pending == 0 || game_loading_at.is_some() {
+    let percent = if state.initializing {
+        0
+    } else if pending == 0 || game_loading_at.is_some() {
         100
     } else {
-        (completed_since_start.saturating_mul(100) / total).min(99)
+        80 + (completed_since_start.saturating_mul(20) / total).min(19)
     };
     let elapsed = now.duration_since(state.started_at.unwrap_or(now)).as_secs_f64();
-    let eta = if let Some(started) = game_loading_at {
+    let eta = if state.initializing {
+        "Estimating".to_owned()
+    } else if let Some(started) = game_loading_at {
         let seconds = now.duration_since(started).as_secs();
         format!("LOAD {:02}:{:02}", seconds / 60, seconds % 60)
     } else if pending == 0 {
@@ -321,7 +356,9 @@ fn update_pipeline_overlay() {
     let loading_active = state
         .last_loaded_at
         .is_some_and(|at| now.duration_since(at) <= PIPELINE_PHASE_HOLD);
-    let phase = if game_loading_at.is_some() {
+    let phase = if state.initializing {
+        "INITIALIZING"
+    } else if game_loading_at.is_some() {
         "GAME LOADING"
     } else if pending == 0 {
         "READY"
@@ -332,6 +369,8 @@ fn update_pipeline_overlay() {
     };
     let phase_tone = if pending == 0 || game_loading_at.is_some() {
         Tone::Now
+    } else if state.initializing {
+        Tone::Rgb(OBSIDIAN_HIGHLIGHT)
     } else if loading_active {
         Tone::Now
     } else {
@@ -344,7 +383,7 @@ fn update_pipeline_overlay() {
         Row { band: Band::Title, spans: vec![Span { column: 0, text: "OBSIDIAN".into(), tone: Tone::Value }] },
         Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: phase.into(), tone: phase_tone }] },
-        Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY {}/{}", completed_since_start, total), tone: Tone::Text }] },
+        Row { band: Band::Plain, spans: vec![Span { column: 0, text: if state.initializing { "INIT 0/1".into() } else { format!("PIPE {}/{}", completed_since_start, total) }, tone: Tone::Text }] },
         Row { band: Band::Plain, spans: vec![Span { column: 0, text: if game_loading_at.is_some() { eta.clone() } else { format!("ETA {eta}") }, tone: Tone::Dim }] },
     ];
     if game_loading_at.is_some() {
