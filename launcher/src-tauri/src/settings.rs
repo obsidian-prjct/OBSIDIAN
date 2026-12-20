@@ -429,6 +429,31 @@ mod tests {
     }
 
     #[test]
+    fn vodka_settings_import_is_read_only_and_backs_up_obsidian_settings() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("vodka");
+        let target = temp.path().join("obsidian");
+        let original_source = "[picture]\\nframe_rate = 45\\nmotion_blur = off\\n";
+        let original_target = "[picture]\\nframe_rate = 60\\ntaa = high\\n";
+        atomic_write(&path(&source), original_source.as_bytes()).unwrap();
+        atomic_write(&path(&target), original_target.as_bytes()).unwrap();
+
+        assert_eq!(import_from(&source, &target).unwrap(), 2);
+        assert_eq!(fs::read_to_string(path(&source)).unwrap(), original_source);
+        let imported = fs::read_to_string(path(&target)).unwrap();
+        assert!(imported.contains("frame_rate = 45"));
+        assert!(imported.contains("motion_blur = off"));
+        assert!(imported.contains("taa = high"));
+        let backups: Vec<_> = fs::read_dir(path(&target).parent().unwrap())
+            .unwrap()
+            .flatten()
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with("settings.ini.backup-"))
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(fs::read_to_string(backups[0].path()).unwrap(), original_target);
+    }
+
+    #[test]
     fn legacy_settings_are_read_and_copied_to_the_separate_settings_folder() {
         let temp = tempfile::tempdir().unwrap();
         let legacy = legacy_path(temp.path());
