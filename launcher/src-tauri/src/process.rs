@@ -912,6 +912,8 @@ struct Output {
     app: AppHandle,
     log: File,
     status: Status,
+    data_dir: PathBuf,
+    ods: Option<crate::diagnostics::Session>,
 }
 
 impl Output {
@@ -923,6 +925,9 @@ impl Output {
     fn lines(&mut self, lines: &[Line]) {
         for line in lines {
             let _ = writeln!(self.log, "[{}] {}", line.source, line.text);
+            if let Some(ods) = self.ods.as_mut() {
+                ods.record(line.source, &line.text);
+            }
         }
         let _ = self.app.emit("process-log", lines);
     }
@@ -991,6 +996,8 @@ impl Runner {
         let mut output = Output {
             app,
             log,
+            data_dir: config.paths.data_dir.clone(),
+            ods: None,
             status: Status {
                 kind,
                 active: true,
@@ -1171,6 +1178,15 @@ impl Runner {
             .as_secs();
         let mut child = command.spawn().context("Starting obsidian.exe")?;
         let pid = child.id();
+        if output.status.kind == Kind::Play {
+            match crate::diagnostics::Session::start(&output.data_dir, pid) {
+                Ok(session) => {
+                    output.ods = Some(session);
+                    output.note("ODS: local diagnostic session recording started");
+                }
+                Err(error) => output.note(format!("ODS unavailable: {error:#}")),
+            }
+        }
         let stdout = child.stdout.take().unwrap();
         let stderr = child.stderr.take().unwrap();
         active.child = Some(child);
@@ -1256,8 +1272,12 @@ impl Runner {
             }
         }
         self.active.lock().unwrap().child = None;
+        let exit = exit.unwrap();
+        if let Some(ods) = output.ods.as_mut() {
+            ods.finish(exit.code());
+        }
         Ok(RunReport {
-            exit: exit.unwrap(),
+            exit,
             pid,
             started,
             unknown_prepare,
