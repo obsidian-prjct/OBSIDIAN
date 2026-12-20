@@ -211,6 +211,7 @@ struct PipelineOverlayState {
     started_done: u64,
     last_loaded: u64,
     last_loaded_at: Option<std::time::Instant>,
+    idle_since: Option<std::time::Instant>,
 }
 
 static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverlayState {
@@ -220,7 +221,13 @@ static PIPELINE_OVERLAY: Mutex<PipelineOverlayState> = Mutex::new(PipelineOverla
     started_done: 0,
     last_loaded: 0,
     last_loaded_at: None,
+    idle_since: None,
 });
+
+/// Keep phase changes and short gaps between preparation batches from
+/// repeatedly replacing or removing the HUD.
+const PIPELINE_PHASE_HOLD: std::time::Duration = std::time::Duration::from_secs(4);
+const PIPELINE_IDLE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// The sole owner of the compact top-right pipeline HUD. Cache reads take
 /// visual priority over fresh compilation when both happen in the same phase.
@@ -231,18 +238,29 @@ fn update_pipeline_overlay() {
     let pending = making.saturating_add(waiting);
 
     let mut state = PIPELINE_OVERLAY.lock().unwrap_or_else(|e| e.into_inner());
-    if pending == 0 {
-        *state = PipelineOverlayState::default();
-        drop(state);
-        hide_top();
-        return;
-    }
-
     if state.started_at.is_none() {
+        if pending == 0 {
+            drop(state);
+            hide_top();
+            return;
+        }
         state.started_at = Some(now);
         state.started_done = done;
         state.last_loaded = loaded;
     }
+
+    if pending == 0 {
+        let idle_since = *state.idle_since.get_or_insert(now);
+        if now.duration_since(idle_since) >= PIPELINE_IDLE_GRACE {
+            *state = PipelineOverlayState::default();
+            drop(state);
+            hide_top();
+            return;
+        }
+    } else {
+        state.idle_since = None;
+    }
+
     if loaded > state.last_loaded {
         state.last_loaded = loaded;
         state.last_loaded_at = Some(now);
@@ -250,9 +268,15 @@ fn update_pipeline_overlay() {
 
     let completed_since_start = done.saturating_sub(state.started_done);
     let total = completed_since_start.saturating_add(pending).max(1);
-    let percent = (completed_since_start.saturating_mul(100) / total).min(99);
+    let percent = if pending == 0 {
+        100
+    } else {
+        (completed_since_start.saturating_mul(100) / total).min(99)
+    };
     let elapsed = now.duration_since(state.started_at.unwrap_or(now)).as_secs_f64();
-    let eta = if elapsed >= 1.0 && completed_since_start > 0 {
+    let eta = if pending == 0 {
+        "READY".to_owned()
+    } else if elapsed >= 1.0 && completed_since_start > 0 {
         let rate = completed_since_start as f64 / elapsed;
         let seconds = (pending as f64 / rate).ceil().clamp(1.0, 86_400.0) as u64;
         if seconds >= 60 {
@@ -263,19 +287,35 @@ fn update_pipeline_overlay() {
     } else {
         "Estimating".to_owned()
     };
-    let loading_active = state.last_loaded_at.is_some_and(|at| now.duration_since(at).as_secs_f32() <= 1.5);
-    let phase = if loading_active { "LOADING" } else { "COMPILING" };
-    let phase_tone = if loading_active { Tone::Now } else { Tone::Rgb(OBSIDIAN_HIGHLIGHT) };
 
-    // 16 columns with a taller row rhythm produce a portrait card close to
-    // 3:4. The Top place uses its own Look; F9's two presentations are untouched.
+    // Once cache loading starts, keep that label through short pauses.
+    // A 4-second hold prevents LOADING/COMPILING flicker between cache reads.
+    let loading_active = state
+        .last_loaded_at
+        .is_some_and(|at| now.duration_since(at) <= PIPELINE_PHASE_HOLD);
+    let phase = if pending == 0 {
+        "READY"
+    } else if loading_active {
+        "LOADING"
+    } else {
+        "COMPILING"
+    };
+    let phase_tone = if pending == 0 {
+        Tone::Now
+    } else if loading_active {
+        Tone::Now
+    } else {
+        Tone::Rgb(OBSIDIAN_HIGHLIGHT)
+    };
+
+    // Compact portrait card: progress is communicated by the percentage and
+    // matching real counters, not by the former horizontal meter strip.
     let panel = Panel {
         columns: 16,
         rows: vec![
             Row { band: Band::Title, spans: vec![Span { column: 0, text: "OBSIDIAN".into(), tone: Tone::Value }] },
             Row { band: Band::Head, spans: vec![Span { column: 0, text: format!("{percent}%"), tone: Tone::Rgb(OBSIDIAN_HIGHLIGHT) }] },
             Row { band: Band::Plain, spans: vec![Span { column: 0, text: phase.into(), tone: phase_tone }] },
-            Row { band: Band::Meter { parts: vec![((percent * u64::from(u16::MAX) / 100) as u16, OBSIDIAN_ACCENT)], mark: None, thick: 7 }, spans: Vec::new() },
             Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("READY {}/{}", completed_since_start, total), tone: Tone::Text }] },
             Row { band: Band::Plain, spans: vec![Span { column: 0, text: format!("ETA {eta}"), tone: Tone::Dim }] },
         ],
