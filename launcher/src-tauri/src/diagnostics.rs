@@ -269,9 +269,7 @@ fn field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
 }
 
 fn csv_cell(value: &str) -> String {
-    format!("\"{}\" ", value.replace('"', "\"\"").replace('\r', " ").replace('\n', " "))
-        .trim_end()
-        .to_owned()
+    format!("\"{}\"", value.replace('"', "\"\"").replace('\r', " ").replace('\n', " "))
 }
 
 fn pipeline_csv_row(elapsed_ms: u128, source: &str, event: &str, text: &str) -> String {
@@ -348,6 +346,6 @@ mod tests {
         assert_eq!(field(line, "frame"), Some("3751"));
         assert_eq!(field(line, "made_here"), Some("true"));
         assert_eq!(field(line, "absent"), None);
-        assert_eq!(csv_cell("a,\"b\""), "\"a,\"\"b\"\"");
+        assert_eq!(csv_cell("a,\"b\""), "\"a,\"\"b\"\"\"");
     }
 }
