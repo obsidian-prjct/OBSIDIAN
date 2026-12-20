@@ -359,7 +359,6 @@ fn import_saves(state: State<'_, Launcher>, source: PathBuf, data_dir: PathBuf) 
 }
 
 #[tauri::command]
-#[tauri::command]
 fn import_vodka(state: State<'_, Launcher>, source: PathBuf, data_dir: PathBuf) -> Reply<String> {
     let _operation = state
         .operations
