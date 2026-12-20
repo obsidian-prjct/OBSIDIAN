@@ -2183,9 +2183,12 @@ pub(super) fn avail_memory_headroom() -> Option<(u64, u64)> {
     memory_status().map(|m| (m.ull_avail_page_file, m.ull_avail_phys))
 }
 
-const CRITICAL_BYTES: u64 = 1 << 30;
-const COMMIT_LOW_BYTES: u64 = 2 << 30;
-const RESUME_BYTES: u64 = 3 << 30;
+// Begin reducing bulk compile concurrency before the 2 GiB drawn-preload
+// floor is reached. The previous 1/2/3 GiB bands allowed in-flight driver
+// compiles to push a 16 GiB system below 1 GiB of free physical RAM.
+const CRITICAL_BYTES: u64 = 1536 << 20;
+const LOW_BYTES: u64 = 3 << 30;
+const RESUME_BYTES: u64 = 4 << 30;
 const THROTTLED_WORKERS: usize = 2;
 
 // #244: two workers still exhausted physical memory. Limit new starts
@@ -2200,8 +2203,8 @@ enum BulkLimit {
 impl BulkLimit {
     fn update(self, headroom: Option<u64>) -> Self {
         match headroom {
-            Some(n) if n < CRITICAL_BYTES || (self == Self::Critical && n < COMMIT_LOW_BYTES) => Self::Critical,
-            Some(n) if n < COMMIT_LOW_BYTES || (self != Self::Full && n < RESUME_BYTES) => Self::Low,
+            Some(n) if n < CRITICAL_BYTES || (self == Self::Critical && n < LOW_BYTES) => Self::Critical,
+            Some(n) if n < LOW_BYTES || (self != Self::Full && n < RESUME_BYTES) => Self::Low,
             _ => Self::Full,
         }
     }
@@ -2777,10 +2780,11 @@ mod tests {
         // Not known, or at the throttle's line and over: every thread.
         assert_eq!(effective_compile_slots(24, None), 24);
         assert_eq!(effective_compile_slots(24, Some(64 * GIB)), 24);
-        assert_eq!(effective_compile_slots(24, Some(COMMIT_LOW_BYTES)), 24);
-        // Under it: as many as a throttled run keeps compiling.
-        assert_eq!(effective_compile_slots(24, Some(COMMIT_LOW_BYTES - 1)), THROTTLED_WORKERS);
+        assert_eq!(effective_compile_slots(24, Some(LOW_BYTES)), 24);
+        // Under 3 GiB, reduce bulk concurrency before the preload floor.
+        assert_eq!(effective_compile_slots(24, Some(LOW_BYTES - 1)), THROTTLED_WORKERS);
         assert_eq!(effective_compile_slots(24, Some(CRITICAL_BYTES)), THROTTLED_WORKERS);
+        // Under 1.5 GiB, keep only the drain worker active.
         assert_eq!(effective_compile_slots(24, Some(CRITICAL_BYTES - 1)), 1);
         assert_eq!(effective_compile_slots(24, Some(0)), 1);
         // Never more than asked, never none.
@@ -2870,11 +2874,11 @@ mod tests {
     fn bulk_limits_recover_in_stages_without_parking_the_last_worker() {
         let mut limit = BulkLimit::Full;
         for (bytes, count) in [
-            (COMMIT_LOW_BYTES, 8),
-            (COMMIT_LOW_BYTES - 1, 2),
+            (LOW_BYTES, 8),
+            (LOW_BYTES - 1, 2),
             (CRITICAL_BYTES - 1, 1),
-            (COMMIT_LOW_BYTES - 1, 1),
-            (COMMIT_LOW_BYTES, 2),
+            (LOW_BYTES - 1, 1),
+            (LOW_BYTES, 2),
             (RESUME_BYTES - 1, 2),
             (RESUME_BYTES, 8),
         ] {
@@ -2893,7 +2897,7 @@ mod tests {
             assert_eq!(queue.push(&p, QUEUED), Some(true));
             assert!(queue.pause_for_memory(1, || Some((commit, phys))));
             assert_eq!(p.queue_state.load(Ordering::Relaxed), QUEUED);
-            assert!(queue.pause_for_memory(2, || Some((8 * GIB, COMMIT_LOW_BYTES))));
+            assert!(queue.pause_for_memory(2, || Some((8 * GIB, LOW_BYTES))));
             assert!(!queue.pause_for_memory(0, || panic!("last worker cannot pause")));
             assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &p));
         }
