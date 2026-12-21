@@ -1,5 +1,5 @@
 name: OBSIDIAN performance test build
-run-name: OBSIDIAN 0.0.0.33 | ${{ github.sha }}
+run-name: OBSIDIAN 0.0.0.33 retest | ${{ github.sha }}
 
 on:
   push:
