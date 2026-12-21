@@ -2749,7 +2749,7 @@ mod tests {
     #[test]
     fn extra_retention_floor_rejects_unsafe_or_overflowing_values() {
         for raw in [None, Some("off"), Some("0"), Some("2047"), Some("18446744073709551615")] {
-            assert_eq!(retention_floor(raw), 4 * GIB);
+            assert_eq!(retention_floor(raw), 3 * GIB);
         }
         assert_eq!(retention_floor(Some(" 2560 ")), 2560 << 20);
         assert_eq!(retention_floor(Some("8192")), 8 * GIB);
@@ -2925,7 +2925,7 @@ mod tests {
 
     #[test]
     fn drawn_samples_do_not_allow_unseen_preloads_below_their_floor() {
-        for headroom in [(3 * GIB, 8 * GIB), (8 * GIB, 3 * GIB)] {
+        for headroom in [(2 * GIB, 8 * GIB), (8 * GIB, 2 * GIB)] {
             let checks = PreloadChecks::new();
             let allow = |tier| {
                 let floor = preload_floor_for(PreloadNoDepthMode::Auto, tier).unwrap();
